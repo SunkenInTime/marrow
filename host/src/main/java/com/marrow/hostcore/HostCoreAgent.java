@@ -1205,6 +1205,9 @@ public final class HostCoreAgent {
 
             if (mcVersion == HostAbi.MC_1_21_1) {
                 final MinecraftAdapter21 adapter21 = new MinecraftAdapter21(runtime);
+                if (!runtime.isDedicatedServer()) {
+                    adapter21.startFeed();
+                }
                 adapter21.setComponentMetaCodec(new MinecraftAdapter21.ComponentMetaCodec() {
                     @Override
                     public int internPatch(Object componentPatch, ComponentInternBridge bridge) {

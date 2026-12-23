@@ -2439,6 +2439,30 @@ pub layer BmodWorldReadLayer(ctx: VtableCallCtx): WorldRead needs { VtableInvoke
         }
         loaded
     }
+    fn column_changes(dim: i32, after: u64, mut out: [i32]) -> (u64, u32) {
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) {
+            return (after, 0u32)
+        }
+        let req: [u8; 16] = [0u8; 16]
+        wire.put_i32_le(mut req, 0u64, dim)
+        wire.put_u64_le(mut req, 8u64, after)
+        let buf: [u8; 512] = [0u8; 512]
+        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_COLUMN_CHANGES, req, mut buf) else {
+            return (after, 0u32)
+        }
+        if n < 16u64 {
+            return (after, 0u32)
+        }
+        let pairs: u32 = wire.get_u32_le(buf, 8u64)
+        if pairs != 0xFFFFFFFFu32 {
+            for i in 0u64..pairs.to_u64() * 2u64 {
+                if i < out.len() && i < 124u64 {
+                    out[i] = wire.get_i32_le(buf, 16u64 + i * 4u64)
+                }
+            }
+        }
+        (wire.get_u64_le(buf, 0u64), pairs)
+    }
     fn read_section(dim: i32, sx: i32, sy: i32, sz: i32, mut out: [u8]) -> u64 {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) || out.len() < SECTION_WIRE_BYTES {
             return 0u64

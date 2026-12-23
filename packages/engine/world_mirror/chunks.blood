@@ -216,9 +216,50 @@ pub struct ChunkMirror {
     priv count: u64
     /// Monotonic global revision counter (never `0` once incremented).
     priv next_gen: u32
+    /// The columns whose sections last changed, oldest overwritten first (`len == NEWS`).
+    priv news: Vec<u64>
+    /// How many changes there have been.
+    priv news_count: u64
     /// Optional 1-bit-per-state fluid classification bitset (lazily grown on `set_state_fluid`).
     priv fluid_bits: Vec<u64>
 }
+
+/// How many of the last changes are kept, a power of two.
+const NEWS: u64 = 16384u64
+
+@budget(max_heap_allocs: 0)
+priv fn chunk_note(mut cm: ChunkMirror, dim: i32, sx: i32, sz: i32) {
+    cm.news[cm.news_count & (NEWS - 1u64)] = ((dim & 0xFFi32).to_u64() << 56u64) | ((sx & 0xFFFFFFFi32).to_u64() << 28u64) | (sz & 0xFFFFFFFi32).to_u64()
+    cm.news_count += 1u64
+}
+
+/// Lists the columns of `dim` that changed since `after`, an earlier answer or `0`, as pairs of chunk
+/// coordinates in `out`. Returns where to go on from and how many pairs there are, or `NEWS_LOST` when
+/// `after` is too long ago to tell: then any column may have changed. A column may be listed more than once.
+@budget(max_heap_allocs: 0)
+pub fn column_changes(cm: ChunkMirror, dim: i32, after: u64, mut out: [i32]) -> (u64, u32) {
+    if after > cm.news_count || cm.news_count - after > NEWS {
+        return (cm.news_count, NEWS_LOST)
+    }
+    let at: u64 = after
+    let n: u64 = 0u64
+    let last: u64 = 0xFFFFFFFFFFFFFFFFu64
+    while at < cm.news_count && n * 2u64 + 1u64 < out.len() {
+        let e: u64 = cm.news[at & (NEWS - 1u64)]
+        at += 1u64
+        if e == last || (e >> 56u64) != (dim & 0xFFi32).to_u64() {
+            continue
+        }
+        last = e
+        // Up to the top bit and back, for their signs.
+        out[n * 2u64] = (((e >> 28u64) & 0xFFFFFFFu64).to_u32() << 4).to_i32() >> 4
+        out[n * 2u64 + 1u64] = ((e & 0xFFFFFFFu64).to_u32() << 4).to_i32() >> 4
+        n += 1u64
+    }
+    (at, n.to_u32())
+}
+
+pub const NEWS_LOST: u32 = 0xFFFFFFFFu32
 
 priv fn chunk_mirror_alloc(initial_cap: u64, max_cap: u64) -> ChunkMirror {
     let table_cap: u64 = wm_next_pow2(initial_cap * 2u64, 4u64, MAX_SECTIONS * 2u64)
@@ -240,6 +281,8 @@ priv fn chunk_mirror_alloc(initial_cap: u64, max_cap: u64) -> ChunkMirror {
         max_sections: max_cap,
         count: 0u64,
         next_gen: 0u32,
+        news: Vec.filled<u64>(NEWS, 0u64),
+        news_count: 0u64,
         fluid_bits: Vec.new<u64>(),
     }
 }
@@ -645,6 +688,7 @@ pub fn load_section(
 
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    chunk_note(mut cm, dim, sx, sz)
     if diff != 0u32 || cm.contents[slot_u] == 0u32 {
         cm.contents[slot_u] = cm.next_gen
     }
@@ -737,6 +781,7 @@ pub fn load_section_u16(
 
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    chunk_note(mut cm, dim, sx, sz)
     if diff != 0u32 || cm.contents[slot_u] == 0u32 {
         cm.contents[slot_u] = cm.next_gen
     }
@@ -779,6 +824,7 @@ pub fn load_section_empty(mut cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i
     }
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    chunk_note(mut cm, dim, sx, sz)
     if diff != 0u32 || cm.contents[slot_u] == 0u32 {
         cm.contents[slot_u] = cm.next_gen
     }
@@ -916,6 +962,7 @@ pub fn set_block_with_opacity(
     }
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    chunk_note(mut cm, dim, coord_to_section(x), coord_to_section(z))
     if prev != state_id {
         cm.contents[slot_u] = cm.next_gen
     }

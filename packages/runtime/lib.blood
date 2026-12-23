@@ -568,7 +568,7 @@ priv fn drain_chunk_ingest_ring_inner(
 ) -> u32 needs { sys.SysC, RtC } {
     unloaded_terrain = false
     let (ok, cap, head, tail): (bool, u64, u64, u64) = ing_ring_bounds(ring_addr, max_records)
-    if !ok {
+    if !ok || tail == head {
         return 0u32
     }
     let queue_terrain: bool = forward_terrain && rt_gl_aux_terrain_ingest_ready()

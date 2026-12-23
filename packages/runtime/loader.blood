@@ -4229,6 +4229,19 @@ priv fn svc_dispatch_world_read(
         }
         std.hot.box_put<HostBridge>(bh, move b)
         svc_reply_bytes(out_ptr, out_cap, buf[0u64..count * 4u64])
+    } else if op == marrow.OP_WR_COLUMN_CHANGES {
+        if in_bytes.len() != 16u64 || out_cap < 512u32 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let pairs: [i32; 124] = [0i32; 124]
+        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
+        let (next, n): (u64, u32) = world_mirror.column_changes(b.world_mirror.chunks, wire.get_i32_le(in_bytes, 0u64), wire.get_u64_le(in_bytes, 8u64), mut pairs)
+        std.hot.box_put<HostBridge>(bh, move b)
+        let buf: [u8; 512] = [0u8; 512]
+        wire.put_u64_le(mut buf, 0u64, next)
+        wire.put_u32_le(mut buf, 8u64, n)
+        for i in 0u64..124u64 {
+            wire.put_i32_le(mut buf, 16u64 + i * 4u64, pairs[i])
+        }
+        svc_reply_bytes(out_ptr, out_cap, buf)
     } else if op == marrow.OP_WR_READ_SECTION {
         let .Some((dim, sx, sy, sz)) = marrow.decode_block_pos_req(in_bytes) else {
             return abi_vtable.SVC_ERR_BAD_ARG

@@ -711,6 +711,11 @@ pub shareable service WorldRead {
     fn column_generations(_dim: i32, _cx: i32, _cz: i32, _first_sy: i32, mut _out: [u32]) -> u32 { 0u32 }
     /// The same for revisions that also change with the light.
     fn column_light_generations(_dim: i32, _cx: i32, _cz: i32, _first_sy: i32, mut _out: [u32]) -> u32 { 0u32 }
+    /// Lists the columns of `dim` with a new revision of either kind since `after`: `0` at first, then what
+    /// the last call returned. `out` gets pairs of chunk coordinates, at most 62 a call, and the answer is
+    /// where to go on from and how many pairs there are: go on until it's 0. `0xFFFFFFFF` pairs means that
+    /// was too long ago to tell, and any column may have changed. A column may be listed more than once.
+    fn column_changes(_dim: i32, _after: u64, mut _out: [i32]) -> (u64, u32) { (0u64, 0u32) }
     /// Copies section `(sx, sy, sz)` in `dim` into `out` (at least `SECTION_WIRE_BYTES`): `u32`
     /// revision, `u32` count of blocks that aren't air, `64` `u32` biome IDs, `2048` bytes of packed
     /// block light, as many of sky light, then `4096` `u32` block states ordered `(y << 8) | (z << 4) | x`. Returns the
