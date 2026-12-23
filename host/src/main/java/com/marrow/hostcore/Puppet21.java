@@ -252,7 +252,7 @@ final class Puppet21 {
         for (int i = 0; i < PHASES.length; i++) b.append(String.format(" %s %.2f", PHASES[i], phases[i] / 1e6 / frames));
         try {
             long card = 0;
-            int n = Math.min(frames, clocks.length / 2) - 1;
+            int n = clocks == null ? 0 : Math.min(frames, clocks.length / 2) - 1;
             for (int i = 0; i < n; i++) card += (Long) stamped.invoke(null, clocks[i * 2 + 1], 0x8866) - (Long) stamped.invoke(null, clocks[i * 2], 0x8866);
             if (n > 0) b.append(String.format(", card %.2f", card / 1e6 / n));
         } catch (Throwable e) { b.append(", card: ").append(e); }
@@ -280,7 +280,11 @@ final class Puppet21 {
         stamp(cl, 0);
     }
 
+    /** Asking for the card's clock can hold the driver up, by a millisecond a frame on NVIDIA, so only when it's wanted. */
+    private static final boolean CARD = Boolean.getBoolean("marrow.puppet.card");
+
     private void stamp(ClassLoader cl, int end) {
+        if (!CARD) return;
         try {
             if (clocks == null) {
                 Class<?> g = cl.loadClass("org.lwjgl.opengl.GL33C");
