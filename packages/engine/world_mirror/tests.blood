@@ -2133,3 +2133,22 @@ test "chunk contents revision ignores light and repeated loads" {
     assert contents[4u64] != contents[3u64]
     assert contents[5u64] != contents[4u64]
 }
+
+test "column_changes lists what changed since, once each run, and says when that's too long ago" {
+    let cm: ChunkMirror = ChunkMirror.new()
+    let out: [i32; 8] = [0i32; 8]
+    assert column_changes(cm, 0i32, 0u64, mut out) == (0u64, 0u32)
+    assert load_section_empty(mut cm, 0i32, -3i32, 0i32, 70000i32, 15u8)
+    assert load_section_empty(mut cm, 0i32, -3i32, 1i32, 70000i32, 15u8)
+    assert load_section_empty(mut cm, -1i32, 9i32, 0i32, 9i32, 0u8)
+    assert column_changes(cm, 0i32, 0u64, mut out) == (3u64, 1u32)
+    assert out[0u64] == -3i32 && out[1u64] == 70000i32
+    assert column_changes(cm, -1i32, 0u64, mut out) == (3u64, 1u32)
+    assert column_changes(cm, 0i32, 3u64, mut out) == (3u64, 0u32)
+    assert set_block(mut cm, 0i32, -40i32, 5i32, 1120000i32, 7u32)
+    assert column_changes(cm, 0i32, 3u64, mut out) == (4u64, 1u32) && out[0u64] == -3i32
+    for i in 0u32..16385u32 {
+        assert load_section_empty(mut cm, 0i32, 1i32, 0i32, 1i32, (i & 1u32).to_u8())
+    }
+    assert column_changes(cm, 0i32, 3u64, mut out).1 == NEWS_LOST
+}

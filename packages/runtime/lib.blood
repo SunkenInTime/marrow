@@ -8623,6 +8623,14 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
             let is_srv: bool = rt_is_server_hook(hook_bit)
             let use_frame_taps: bool = hook_bit == wire.HOOK_FRAME_BEGIN || hook_bit == wire.HOOK_FRAME_END
             sync_bridge_from_core(mut core, is_srv, use_frame_taps, frame_addr)
+            if hook_bit == wire.HOOK_FRAME_END {
+                // What was tapped since the frame began is the next one's, and would be seen twice.
+                let b_t: HostBridge = std.hot.box_take<HostBridge>(bh)
+                for tk in 0u64..8u64 {
+                    b_t.keys_tapped[tk] = b_t.keys_tapped[tk] & core.tapped_due[tk]
+                }
+                std.hot.box_put<HostBridge>(bh, move b_t)
+            }
         }
         out_flags = out_flags | dispatch_dynamic_mods_with(mut core, frame_addr, hook_bit)
         if has_dyn {

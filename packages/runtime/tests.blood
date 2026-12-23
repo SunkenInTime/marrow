@@ -344,8 +344,8 @@ test "headless_lifecycle_clot_rings_bcfg_and_agent" {
         let ctrl_exists: bool = std.sys.Fs.exists(ctrl_path)?
         assert ctrl_exists
 
-        // Push `KEY_B` event and verify EventRing drain toggles Bloodstream drawer.
-        test_push_key_event(ev_addr, marrow.KEY_B, 1i32)
+        // Push `KEY_BACKSLASH` event and verify EventRing drain toggles Bloodstream drawer.
+        test_push_key_event(ev_addr, marrow.KEY_BACKSLASH, 1i32)
 
         // Push an unrelated channel packet on s2c and ensure siphon leaves it untouched.
         assert raw_packet_push(pkt_addr + wire.PACKET_S2C_OFF, 0x1122334455667788u64, 7u32, "keep-me")
@@ -7612,14 +7612,14 @@ test "w8_rt_bloodstream_autoscan_query_shader_state_and_tight_aabb" {
             assert bloodstream.zip_pack_count(m0.bloodstream) == 1u32
             std.hot.box_put<BuiltinMods>(mh, move m0)
 
-            // Add beta_pack after init and press KEY_B while active_pack == 0: discovers immediately with 0 GL calls.
+            // Add beta_pack after init and press KEY_BACKSLASH while active_pack == 0: discovers immediately with 0 GL calls.
             let p2_sh: str = path_join(path_join(path_join(dir, "shaderpacks"), "beta_pack"), "shaders")
             std.sys.Fs.make_dir_all(p2_sh)?
             std.sys.Fs.write_atomic(path_join(p2_sh, "final.vsh"), final_vsh)?
             std.sys.Fs.write_atomic(path_join(p2_sh, "final.fsh"), final_src)?
             let ch: u64 = RtC.mrt_slot_get(SLOT_CORE)
             let ck: RuntimeCore = std.hot.box_take<RuntimeCore>(ch)
-            ck.keys_tapped_tick = bitmap_set(mut ck.keys_tapped_tick, marrow.KEY_B, true)
+            ck.keys_tapped_tick = bitmap_set(mut ck.keys_tapped_tick, marrow.KEY_BACKSLASH, true)
             std.hot.box_put<RuntimeCore>(ch, move ck)
 
             let gl_before_b: u64 = test_w6_mock_call_len(mock)
@@ -11045,10 +11045,10 @@ test "v41_rt_bloodstream_default_mask_and_shadowed_shader_host" {
             let bs_slot: u64 = dslot + 1u64
             assert c0.agent.mod_ids[bs_slot] == "bloodstream"
             // Simulate game_dir arriving while shadowed: autoscan runs lazily, host_drawer="1" suppresses
-            // dynamic stub, and KEY_B opens the full interactive host drawer.
+            // dynamic stub, and KEY_BACKSLASH opens the full interactive host drawer.
             c0.game_dir = dir.clone()
             c0.shadow_bs_scanned = false
-            c0.keys_tapped_tick = bitmap_set(mut c0.keys_tapped_tick, marrow.KEY_B, true)
+            c0.keys_tapped_tick = bitmap_set(mut c0.keys_tapped_tick, marrow.KEY_BACKSLASH, true)
             b0.config.insert("game_dir", dir.clone())
             std.hot.box_put<HostBridge>(bh, move b0)
             std.hot.box_put<RuntimeCore>(ch, move c0)
@@ -14346,6 +14346,9 @@ test "v123_rt_flush_interns_chunk_forces_frame_end_edges_and_blocked_world_load"
             sync_mod_tables(mut c1, mut b1)
             bitmap_set(mut b1.prev_keys_down, 65u32, true)
             bitmap_set(mut c1.keys_tapped_frame, 66u32, true)
+            bitmap_set(mut c1.tapped_due, 66u32, true)
+            // Tapped after the frame began: it's the next one's.
+            bitmap_set(mut c1.keys_tapped_frame, 67u32, true)
             std.hot.box_put<HostBridge>(bh, move b1)
             std.hot.box_put<RuntimeCore>(ch, move c1)
 
@@ -14360,6 +14363,8 @@ test "v123_rt_flush_interns_chunk_forces_frame_end_edges_and_blocked_world_load"
                 assert !bitmap_get(b2.prev_keys_down, 65u32)
                 assert !bitmap_get(b2.keys_tapped, 66u32)
                 assert !bitmap_get(c2.keys_tapped_frame, 66u32)
+                assert !bitmap_get(b2.keys_tapped, 67u32)
+                assert bitmap_get(c2.keys_tapped_frame, 67u32)
                 std.hot.box_put<RuntimeCore>(ch, move c2)
                 std.hot.box_put<HostBridge>(bh, move b2)
 
@@ -16876,10 +16881,10 @@ test "v273_shadowed_bloodstream_drawer_guard_gbuf_escape_and_logical_mouse" {
             assert m_blk.bloodstream.zip_packs[0u64].is_lazy
             std.hot.box_put<BuiltinMods>(mh, move m_blk)
 
-            // 3. Pressing KEY_B in-world (screen_open == false) opens drawer and ungrabs cursor.
+            // 3. Pressing KEY_BACKSLASH in-world (screen_open == false) opens drawer and ungrabs cursor.
             raw_write_u32(f_addr + wire.HF_MC_SCREEN_OPEN, 0u32)
             let c1: RuntimeCore = std.hot.box_take<RuntimeCore>(ch)
-            c1.keys_tapped_tick = bitmap_set(mut c1.keys_tapped_tick, marrow.KEY_B, true)
+            c1.keys_tapped_tick = bitmap_set(mut c1.keys_tapped_tick, marrow.KEY_BACKSLASH, true)
             c1.ui_icons_dirty = false
             c1.agent.ready = false
             std.hot.box_put<RuntimeCore>(ch, move c1)
