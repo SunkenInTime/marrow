@@ -431,6 +431,12 @@ pub shareable service Core {
     /// drops (`wire.OUT_SUPPRESS_VANILLA_DROPS`, `1 << 12`) without cancelling the event itself.
     /// Useful when a mod drops a stateful component-bearing stack instead of the bare block.
     fn suppress_vanilla_drops() {}
+    /// Runs the manifest's `job` function with `arg` on a worker thread, for work too slow for a frame.
+    /// It gets no services, so it can't read or change the game: hand it what it needs, usually as a
+    /// `std.hot` box handle in `arg`, and pick its result up in a later hook. Unloading the mod waits
+    /// for it. Returns `false` when it won't run (no free queue slot, unsupported, or denied), in
+    /// which case whatever `arg` stands for is still the caller's.
+    fn run_job(_arg: u64) -> bool { false }
 }
 
 /// Service `1` (`abi_vtable.SVC_INPUT`): keyboard, pointer, scroll, typed characters,
@@ -505,6 +511,8 @@ pub shareable service Admin {
 pub shareable service UiV2 {
     /// Returns the logical integer-snapped GUI viewport size `(width, height)`.
     fn viewport() -> (f32, f32)
+    /// Returns how many screen pixels one logical pixel covers each way.
+    fn pixel_scale() -> f32 { 1.0f32 }
     /// Returns the active read-only `theme.ThemeTokens` table.
     fn tokens() -> theme.ThemeTokens
     /// Measures the logical pixel advance width of `content` on `font_page` with `scale` and `GLYPH_FLAG_*`.
@@ -522,6 +530,10 @@ pub shareable service UiV2 {
     /// Draws a sub-rectangle `src` of atlas sprite `sprite_key` into `dst` tinted by `tint`.
     /// Returns `false` if the sprite is absent; emits no quads when alpha is zero.
     fn sprite(sprite_key: u64, src: Rect, dst: Rect, tint: u32) -> bool
+    /// Uploads a tightly packed RGBA8 image (each side `1..=2048`) as sprite `sprite_key` for `sprite`,
+    /// or replaces its pixels in place when it exists with the same dimensions. For images made at
+    /// runtime, such as maps. Returns `false` on invalid input, a full atlas, or denial.
+    fn sprite_upload(_sprite_key: u64, _width: u32, _height: u32, _rgba: [u8]) -> bool { false }
     /// Draws a pixel-snapped 9-slice sprite `sprite_id` into `r` at `scale` with `tint`.
     fn nine_slice(sprite_id: u32, r: Rect, scale: f32, tile_center: bool, tint: u32)
     /// Draws a tiled sprite `sprite_id` inside `r` filled to `fill_px` with optional scrolling.
@@ -643,6 +655,11 @@ pub shareable service GpuV2 {
     fn texture_delete(_tex_id: u32) -> bool { false }
 }
 
+/// Bytes `WorldRead.read_section` writes for a section with blocks in it (`18696`).
+pub const SECTION_WIRE_BYTES: u64 = 18696u64
+/// Bytes `WorldRead.read_section` writes for a section of air (`2312`).
+pub const SECTION_AIR_WIRE_BYTES: u64 = 2312u64
+
 /// Service `7` (`abi_vtable.SVC_WORLD_READ`): read-only dimension-aware world queries,
 /// raycasts, lighting, entity bounds, player lists, and inventory slot reads.
 pub shareable service WorldRead {
@@ -681,6 +698,16 @@ pub shareable service WorldRead {
     fn player_selected_slot(_player_id: u64) -> u32 {
         0u32
     }
+    /// Writes the revision of each section of chunk `(cx, cz)` in `dim` from section Y `first_sy` up
+    /// into `out` (`0` where none is loaded) and returns how many are loaded. A section's revision
+    /// changes whenever its blocks or light do, so a cache can tell what to read again in one call.
+    fn column_generations(_dim: i32, _cx: i32, _cz: i32, _first_sy: i32, mut _out: [u32]) -> u32 { 0u32 }
+    /// Copies section `(sx, sy, sz)` in `dim` into `out` (at least `SECTION_WIRE_BYTES`): `u32`
+    /// revision, `u32` count of blocks that aren't air, `64` `u32` biome IDs, `2048` bytes of packed
+    /// block light, then `4096` `u32` block states ordered `(y << 8) | (z << 4) | x`. Returns the
+    /// bytes written: `SECTION_AIR_WIRE_BYTES`, without the states, when it's all air, or `0` when
+    /// the section isn't loaded, `out` is too small, or the call is denied.
+    fn read_section(_dim: i32, _sx: i32, _sy: i32, _sz: i32, mut _out: [u8]) -> u64 { 0u64 }
 }
 
 /// Maximum valid player hotbar slot index (`8`, for slots `0..=8`).
@@ -730,7 +757,8 @@ pub shareable service WorldWrite {
     ) -> TransferResult
     /// Marks chunk section `(sx, sy, sz)` in `dim` dirty for mesh rebuild.
     fn mark_section_dirty(dim: i32, sx: i32, sy: i32, sz: i32)
-    /// Opens a cursor-ungrabbed Marrow UI screen `(screen_id, dim, x, y, z)` for `player_id`.
+    /// Opens a cursor-ungrabbed Marrow UI screen `(screen_id, dim, x, y, z)` for `player_id`, or for the
+    /// local player when it's `0`.
     fn open_screen(player_id: u32, screen_id: u16, dim: i32, x: i32, y: i32, z: i32) -> bool
     /// Registers or updates a `PortBus` endpoint at `(dim, x, y, z, face, domain)` with `access`
     /// (`PORT_ACCESS_*`) and `capacity` (`>= 0`). Returns `true` when accepted.

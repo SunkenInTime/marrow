@@ -1939,8 +1939,10 @@ priv fn flush_pending_sprites_gl(mut ctx: UiContext) needs { gl_api.GlDispatch }
         let layer_u8: u8 = if si < pending_layers.len() { pending_layers[si] } else { 0u8 }
         let layer_u64: u64 = layer_u8.to_u64()
         if layer_u64 < alloc_layers_u64 {
+            let bit: u32 = 1u32 << layer_u8.to_u32()
             if ctx.sprite_array_cpu_layers[layer_u64].len() < layer_bytes {
                 ctx.sprite_array_cpu_layers[layer_u64] = Vec.filled<u8>(layer_bytes, 0u8)
+                dirty_mask = dirty_mask | bit
             }
             if blit_rgba_subrect(
                 mut ctx.sprite_array_cpu_layers[layer_u64].view_of_mut(),
@@ -1952,7 +1954,18 @@ priv fn flush_pending_sprites_gl(mut ctx: UiContext) needs { gl_api.GlDispatch }
                 pending[si].h,
                 std.Vec.view_of(pending[si].pixels),
             ) {
-                dirty_mask = dirty_mask | (1u32 << layer_u8.to_u32())
+                // A slice already on the GPU only needs the changed rectangle; a new one goes up whole below.
+                if (dirty_mask & bit) == 0u32 && !gl_api.GlDispatch.upload_tex2d_array_rect(
+                    ctx.sprite_array_tex,
+                    layer_u8.to_i32(),
+                    pending[si].x,
+                    pending[si].y,
+                    pending[si].w,
+                    pending[si].h,
+                    std.Vec.view_of(pending[si].pixels),
+                ) {
+                    dirty_mask = dirty_mask | bit
+                }
             }
         }
         si += 1u64

@@ -971,6 +971,13 @@ pub shareable extern service SysC {
     /// `trap_out[0] = 0`.
     fn msys_dyn_call(slot: u32, op: u64, a0: u64, a1: u64, mut trap_out: [u8]) -> i64 = "msys_dyn_call"
 
+    /// Sets the `msys_wp_*` pool that `msys_dyn_submit_job` queues on (`0` for none).
+    fn msys_dyn_set_job_pool(pool: u64) = "msys_dyn_set_job_pool"
+
+    /// Queues `bmod_entry(8, arg, mod_slot)` on the job pool for the module whose call is active on
+    /// this thread. Returns `0` when queued, or `-1`, in which case the job never runs.
+    fn msys_dyn_submit_job(mod_slot: u32, arg: u64) -> i32 = "msys_dyn_submit_job"
+
     /// Shuts down (`BMOD_OP_SHUTDOWN`), invokes `bmod_thread_leave`, and parks
     /// the handle for `slot` in the retired ring (never calls `FreeLibrary`).
     fn msys_dyn_retire_slot(slot: u32) = "msys_dyn_retire_slot"

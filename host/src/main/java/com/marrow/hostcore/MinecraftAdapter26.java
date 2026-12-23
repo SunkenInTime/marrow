@@ -98,7 +98,7 @@ public final class MinecraftAdapter26
     private static final int CMD_MARK_SECTION_DIRTY_MIN_BYTES = 12;
     private static final int CMD_OPEN_SCREEN_MIN_BYTES = 16;
     private static final long TERRAIN_INGEST_HOOK_MASK =
-        HostAbi.HOOK_TERRAIN_REBUILD | HostAbi.HOOK_TERRAIN_DRAW | HostAbi.HOOK_ENTITY_CULL;
+        HostAbi.HOOK_TERRAIN_REBUILD | HostAbi.HOOK_TERRAIN_DRAW | HostAbi.HOOK_ENTITY_CULL | HostAbi.HOOK_CHUNK_LOAD;
     private static final String[] MOVEMENT_KEY_FIELDS = {
         "keyUp", "keyDown", "keyLeft", "keyRight",
         "keyJump", "keyShift", "keySprint", "keyAttack", "keyUse"
@@ -4184,8 +4184,8 @@ public final class MinecraftAdapter26
         ServerHandles sh = ensureServerHandles(serverLevel);
         boolean clientSide = isClientSideLevel(sh, serverLevel)
             || (sh != null && sh.clsClientLevel != null && sh.clsClientLevel.isInstance(serverLevel));
-        boolean terrainDrawActive = runtime.isVesselTerrainDrawActive();
-        if (clientSide && !terrainDrawActive && !VesselPatchHooks.ENABLED) {
+        boolean mirrorChunks = runtime.isChunkMirrorActive();
+        if (clientSide && !mirrorChunks && !VesselPatchHooks.ENABLED) {
             return;
         }
         int dim = resolveDimensionId(sh, serverLevel);
@@ -4200,13 +4200,13 @@ public final class MinecraftAdapter26
                 cz = (int) sh.chunkPosZ.invokeExact(cp);
             }
         }
-        boolean allowIngest = terrainDrawActive && !runtime.isDedicatedServer() && clientSide;
+        boolean allowIngest = mirrorChunks && !runtime.isDedicatedServer() && clientSide;
         if (eventKind == HostAbi.EV_CHUNK_LOAD) {
             if (allowIngest) {
                 ingestChunk(sh, serverLevel, chunk, dim, cx, cz);
             }
         } else if (eventKind == HostAbi.EV_CHUNK_UNLOAD) {
-            if (terrainDrawActive || VesselPatchHooks.ENABLED) {
+            if (mirrorChunks || VesselPatchHooks.ENABLED) {
                 runtime.onChunkUnload(dim, cx, cz);
             }
             if (allowIngest) {

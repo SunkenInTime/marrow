@@ -1031,6 +1031,32 @@ pub fn copy_section(cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i32) -> Opt
     .Some(move out)
 }
 
+/// Packs the loaded section at `(dim, sx, sy, sz)` as `marrow.WorldRead.read_section` lays it out, or
+/// returns no bytes when it isn't loaded. The block states are left off a section of air.
+pub fn section_bytes(cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i32) -> Vec<u8> {
+    let slot: u32 = chunk_find_slot(cm, dim, sx, sy, sz)
+    if slot == WM_NONE_U32 {
+        return Vec.new<u8>()
+    }
+    let u: u64 = slot.to_u64()
+    let blocks: u16 = cm.non_air_count[u]
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8u64 + 256u64 + 2048u64 + (if blocks == 0u16 { 0u64 } else { 16384u64 }))
+    out.push_u32_le(cm.generation[u])
+    out.push_u32_le(blocks.to_u32())
+    for i in 0u64..SECTION_BIOME_COUNT {
+        out.push_u32_le(cm.biomes[u * SECTION_BIOME_COUNT + i])
+    }
+    let light: u64 = u * SECTION_LIGHT_BYTES
+    out.push_bytes(cm.block_light.view_of()[light..light + SECTION_LIGHT_BYTES])
+    if blocks != 0u16 {
+        let states: u64 = u * SECTION_VOL
+        for i in 0u64..SECTION_VOL {
+            out.push_u32_le(cm.states[states + i])
+        }
+    }
+    out.into_vec()
+}
+
 /// Returns `true` when no opaque voxel lies strictly above `(dim, x, y, z)` up to `max_y` inclusive.
 ///
 /// Steps one 16-block section at a time, skipping unloaded sections and empty

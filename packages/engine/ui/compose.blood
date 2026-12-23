@@ -826,11 +826,7 @@ priv fn alloc_sprite_rect(mut ctx: UiContext, w: u16, h: u16) -> Option<(u8, u16
 priv fn copy_rgba8_exact(rgba: [u8], w: u32, h: u32) -> Vec<u8> {
     let total: u64 = w.to_u64() * h.to_u64() * 4u64
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(total)
-    let i: u64 = 0u64
-    while i < total {
-        out.push_byte(rgba[i])
-        i += 1u64
-    }
+    out.push_bytes(rgba[0u64..total])
     out.into_vec()
 }
 
@@ -904,6 +900,30 @@ pub fn queue_sprite_rgba8(mut ctx: UiContext, sprite_key: u64, rgba: [u8], w: u3
     }
 }
 
+/// Packs an RGBA8 sprite (`w x h`) under `sprite_key`, or replaces the pixels of one already packed
+/// with the same dimensions in place, for images that change while they're shown (maps, screens).
+/// Returns `false` on invalid input or atlas exhaustion.
+pub fn put_sprite_rgba8(mut ctx: UiContext, sprite_key: u64, rgba: [u8], w: u32, h: u32) -> bool {
+    if rgba.len() != w.to_u64() * h.to_u64() * 4u64 {
+        return false
+    }
+    if ctx.sprite_map.lookup(sprite_key) is .Some(idx) {
+        let cur: SpriteEntry = ctx.sprite_entries[idx.to_u64()]
+        if cur.w.to_u32() == w && cur.h.to_u32() == h {
+            ctx.sprite_pending_uploads.push(PendingTexUpload {
+                x: cur.x.to_i32()
+                y: cur.y.to_i32()
+                w: w.to_i32()
+                h: h.to_i32()
+                pixels: copy_rgba8_exact(rgba, w, h)
+            })
+            ctx.sprite_pending_layers.push(cur.layer)
+            return true
+        }
+    }
+    queue_sprite_rgba8(mut ctx, sprite_key, rgba, w, h)
+}
+
 /// Emits one `FLAG_ITEM_TEX` quad blitting sub-rectangle `(src_x, src_y, src_w, src_h)`
 /// (in texels of the packed sprite identified by `sprite_key`) into pixel-snapped `dst`
 /// tinted by canonical `0xRRGGBBAA` `tint`. Returns `false` when `sprite_key` is not
@@ -936,7 +956,11 @@ pub fn draw_sprite_subrect(
     {
         return true
     }
-    let sr: marrow.Rect = snap_rect(dst)
+    // Snapped to screen pixels, not logical ones, so an image that scrolls moves as finely as it can.
+    let gs: f32 = ctx.gui_scale
+    let x0: f32 = std.f32.round(dst.x * gs) / gs
+    let y0: f32 = std.f32.round(dst.y * gs) / gs
+    let sr: marrow.Rect = marrow.Rect { x: x0, y: y0, w: std.f32.round((dst.x + dst.w) * gs) / gs - x0, h: std.f32.round((dst.y + dst.h) * gs) / gs - y0 }
     if !(sr.w > 0.0f32) || !(sr.h > 0.0f32) {
         return true
     }

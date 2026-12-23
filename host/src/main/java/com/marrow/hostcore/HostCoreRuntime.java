@@ -7653,6 +7653,14 @@ public final class HostCoreRuntime {
         return (activeHooksMask & HostAbi.HOOK_VESSEL_TERRAIN_DRAW) != 0L;
     }
 
+    /**
+     * Returns {@code true} when client chunks are copied to the native mirror that {@code WorldRead} answers from:
+     * for native terrain, or for a mod that subscribes to {@link HostAbi#HOOK_CHUNK_LOAD}.
+     */
+    boolean isChunkMirrorActive() {
+        return (activeHooksMask & (HostAbi.HOOK_VESSEL_TERRAIN_DRAW | HostAbi.HOOK_CHUNK_LOAD)) != 0L;
+    }
+
     /** Keeps host-side G-buffer/deferred frame flags aligned when native shaded MDI draws a terrain layer. */
     void markShadedTerrainPassDispatched(int passBit) {
         if (shutdownDone || !gbufferBridge.isEnabled()) {

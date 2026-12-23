@@ -478,6 +478,7 @@ pub fn parse_manifest(src: str) -> ModManifest fails { ManifestError } {
     let has_optional_deps: bool = false
     let has_breaks: bool = false
     let has_license: bool = false
+    let job: str = ""
     let has_authors: bool = false
     let has_repo: bool = false
     let has_exports: bool = false
@@ -590,6 +591,20 @@ pub fn parse_manifest(src: str) -> ModManifest fails { ManifestError } {
             }
             license = read_string(src, mut pos, line)?
             has_license = true
+        } else if key == "job" {
+            if job.len() > 0u64 {
+                fail ManifestError.Syntax { line: field_line }
+            }
+            job = read_string(src, mut pos, line)?
+            let raw: [u8] = job
+            if raw.len() == 0u64 || !is_ident_start(raw[0u64]) {
+                fail ManifestError.Syntax { line: field_line }
+            }
+            for i in 1u64..raw.len() {
+                if !is_ident_cont(raw[i]) {
+                    fail ManifestError.Syntax { line: field_line }
+                }
+            }
         } else if key == "authors" {
             if has_authors {
                 fail ManifestError.Syntax { line: field_line }
@@ -675,6 +690,7 @@ pub fn parse_manifest(src: str) -> ModManifest fails { ManifestError } {
         optional_deps: move optional_deps
         breaks: move breaks
         license: license
+        job: job
         authors: move authors
         repo: repo
         exports: move exports
@@ -715,6 +731,10 @@ pub fn format_manifest(m: ModManifest) -> str {
     if m.breaks.len() > 0u64 {
         b.push_str("\n    breaks: ")
         push_deps_list(mut b, m.breaks)
+    }
+    if m.job.len() > 0u64 {
+        b.push_str("\n    job: ")
+        push_quoted_str(mut b, m.job)
     }
     if m.license.len() > 0u64 {
         b.push_str("\n    license: ")

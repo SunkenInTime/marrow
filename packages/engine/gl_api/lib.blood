@@ -508,6 +508,11 @@ pub shareable service GlDispatch {
     /// Uploads pixel bytes for a single slice `layer` of `GL_TEXTURE_2D_ARRAY` `tex`.
     fn upload_tex2d_array_layer(tex: u32, layer: i32, w: i32, h: i32, fmt: u32, ty: u32, pixels: [u8])
 
+    /// Uploads tightly packed RGBA8 `rgba` into the `(x, y, w, h)` rectangle of slice `layer` of
+    /// `GL_TEXTURE_2D_ARRAY` `tex`, leaving the rest of the slice alone. Returns `false` when
+    /// unsupported or invalid, in which case callers upload the whole slice instead.
+    fn upload_tex2d_array_rect(_tex: u32, _layer: i32, _x: i32, _y: i32, _w: i32, _h: i32, _rgba: [u8]) -> bool { false }
+
     /// Copies the `(sx, sy, w, h)` pixel rectangle from read framebuffer
     /// `src_fbo` (`0` for the default framebuffer) into mip `0`, slice `layer`
     /// at `(dx, dy)` of `GL_TEXTURE_2D_ARRAY` `dst_tex_array`, preserving prior

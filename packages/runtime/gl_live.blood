@@ -224,6 +224,10 @@ pub layer LiveGlDispatch: gl_api.GlDispatch needs { sys.SysC, RtC } {
         let _rc: i32 = sys.SysC.msys_gl_upload_tex2d_array_layer(tex, layer, 0i32, 0i32, w, h, pixels)
     }
 
+    fn upload_tex2d_array_rect(tex: u32, layer: i32, x: i32, y: i32, w: i32, h: i32, rgba: [u8]) -> bool {
+        sys.SysC.msys_gl_upload_tex2d_array_layer(tex, layer, x, y, w, h, rgba) == 0i32
+    }
+
     fn copy_fbo_to_tex2d_array_layer(
         src_fbo: u32,
         sx: i32,

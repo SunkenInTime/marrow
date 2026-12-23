@@ -1745,6 +1745,9 @@ pub fn required_cap_for_op(svc_id: u32, op: u32) -> u64 {
 }
 
 priv fn svc_max_in_for_op(svc_id: u32, op: u32) -> u32 {
+    if svc_id == abi_vtable.SVC_UI && op == marrow.OP_UI_SPRITE_UPLOAD {
+        return SVC_MAX_IN_BYTES + 16u32
+    }
     if svc_id == abi_vtable.SVC_GPU {
         if op == marrow.OP_GPU_MESH_UPLOAD_V32 {
             return SVC_MAX_MESH_IN_BYTES
@@ -2621,6 +2624,9 @@ priv fn svc_dispatch_core(
         b.pending_chats.push(move text)
         std.hot.box_put<HostBridge>(bh, move b)
         svc_reply_bool(out_ptr, out_cap, true)
+    } else if op == marrow.OP_CORE_RUN_JOB {
+        if in_bytes.len() != 8u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        svc_reply_bool(out_ptr, out_cap, sys.SysC.msys_dyn_submit_job(mod_slot, wire.get_u64_le(in_bytes, 0u64)) == 0i32)
     } else if op == marrow.OP_CORE_SUPPRESS_VANILLA_DROPS {
         if in_bytes.len() != 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
         let b: HostBridge = std.hot.box_take<HostBridge>(bh)
@@ -3182,6 +3188,8 @@ priv fn svc_dispatch_ui_bytes_aux(
         if r.remaining() != 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
         let w: f32 = ui.measure_text_ctx(ctx, content, svc_safe_ui_scale(scale))
         svc_reply_f32(out_ptr, out_cap, w)
+    } else if op == marrow.OP_UI_PIXEL_SCALE {
+        svc_reply_f32(out_ptr, out_cap, ctx.gui_scale)
     } else if op == marrow.OP_UI_LINE_HEIGHT {
         if in_bytes.len() != 8u64 { return abi_vtable.SVC_ERR_BAD_ARG }
         let scale: f32 = wire.get_f32_le(in_bytes, 4u64)
@@ -3239,6 +3247,15 @@ priv fn svc_dispatch_ui_bytes_aux(
             }
         }
         svc_reply_bool(out_ptr, out_cap, ok)
+    } else if op == marrow.OP_UI_SPRITE_UPLOAD {
+        if in_bytes.len() < 16u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let key: u64 = wire.get_u64_le(in_bytes, 0u64)
+        let w: u32 = wire.get_u32_le(in_bytes, 8u64)
+        let h: u32 = wire.get_u32_le(in_bytes, 12u64)
+        if key == 0u64 || !marrow.tex_upload_rgba8_dims_ok(w, h, in_bytes.len() - 16u64) {
+            return abi_vtable.SVC_ERR_BAD_ARG
+        }
+        svc_reply_bool(out_ptr, out_cap, ui.put_sprite_rgba8(mut ctx, key, in_bytes[16u64..], w, h))
     } else if op == marrow.OP_UI_NINE_SLICE {
         if in_bytes.len() != marrow.UI_NINE_SLICE_REQ_WIRE_BYTES { return abi_vtable.SVC_ERR_BAD_ARG }
         let .Some((sprite_id, rect, scale, tile_center, tint)) = marrow.decode_ui_nine_slice_req(in_bytes) else {
@@ -4185,6 +4202,33 @@ priv fn svc_dispatch_world_read(
         let out_buf: [u8; 48] = [0u8; 48]
         let _ok: bool = marrow.encode_port_view(mut out_buf, pv)
         svc_reply_bytes(out_ptr, out_cap, out_buf)
+    } else if op == marrow.OP_WR_COLUMN_GENERATIONS {
+        let .Some((dim, cx, first_sy, cz)) = marrow.decode_block_pos_req(in_bytes) else {
+            return abi_vtable.SVC_ERR_BAD_ARG
+        }
+        let count: u64 = (out_cap / 4u32).to_u64()
+        if count == 0u64 || count > 128u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let buf: [u8; 512] = [0u8; 512]
+        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
+        let sy: i32 = first_sy
+        for i in 0u64..count {
+            if world_mirror.get_section_meta(b.world_mirror.chunks, dim, cx, sy, cz) is .Some(m) {
+                wire.put_u32_le(mut buf, i * 4u64, m.generation)
+            }
+            sy = sy.wrapping_add(1i32)
+        }
+        std.hot.box_put<HostBridge>(bh, move b)
+        svc_reply_bytes(out_ptr, out_cap, buf[0u64..count * 4u64])
+    } else if op == marrow.OP_WR_READ_SECTION {
+        let .Some((dim, sx, sy, sz)) = marrow.decode_block_pos_req(in_bytes) else {
+            return abi_vtable.SVC_ERR_BAD_ARG
+        }
+        if out_cap.to_u64() < marrow.SECTION_WIRE_BYTES { return abi_vtable.SVC_ERR_TOO_SMALL }
+        let b: HostBridge = std.hot.box_take<HostBridge>(bh)
+        let raw: Vec<u8> = world_mirror.section_bytes(b.world_mirror.chunks, dim, sx, sy, sz)
+        std.hot.box_put<HostBridge>(bh, move b)
+        if raw.len() == 0u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        svc_reply_bytes(out_ptr, out_cap, raw)
     } else if op == marrow.OP_WR_PLAYER_SELECTED_SLOT {
         if in_bytes.len() != marrow.PLAYER_SELECTED_SLOT_REQ_WIRE_BYTES {
             return abi_vtable.SVC_ERR_BAD_ARG
@@ -4898,6 +4942,7 @@ priv fn svc_ui_op_needs_owner_mod(op: u32) -> bool {
         || op == marrow.OP_UI_TOKENS
         || op == marrow.OP_UI_MEASURE_TEXT
         || op == marrow.OP_UI_LINE_HEIGHT
+        || op == marrow.OP_UI_PIXEL_SCALE
         || op == marrow.OP_UI_HIT_TEST
         || op == marrow.OP_UI_HOVERED_INGREDIENT
         || op == marrow.OP_UI_EXCLUSIONS
@@ -4906,6 +4951,7 @@ priv fn svc_ui_op_needs_owner_mod(op: u32) -> bool {
         || op == marrow.OP_UI_SET_DRAG_PAYLOAD
         || op == marrow.OP_UI_SURFACE
         || op == marrow.OP_UI_SPRITE
+        || op == marrow.OP_UI_SPRITE_UPLOAD
         || op == marrow.OP_UI_NINE_SLICE
         || op == marrow.OP_UI_TILED_SPRITE
         || op == marrow.OP_UI_PUSH_CLIP

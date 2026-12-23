@@ -69,6 +69,8 @@ pub struct ModManifest {
     pub exports: Vec<str> = []
     /// Explicitly approved privileged capability mask declared by a root `.Pack`.
     pub allow_caps: u64 = 0u64
+    /// Function taking a `u64` that `Core.run_job` runs on a worker thread, without services (empty when omitted).
+    pub job: str = ""
 }
 
 /// Errors produced while parsing or resolving Marrow mod manifests.

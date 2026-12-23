@@ -97,7 +97,7 @@ public final class MinecraftAdapter21
     /** ABI v2 {@code CMD_OPEN_SCREEN} payload length in bytes. */
     public static final int CMD_OPEN_SCREEN_BYTES = 16;
     private static final long TERRAIN_INGEST_HOOK_MASK =
-        HostAbi.HOOK_TERRAIN_REBUILD | HostAbi.HOOK_TERRAIN_DRAW | HostAbi.HOOK_ENTITY_CULL;
+        HostAbi.HOOK_TERRAIN_REBUILD | HostAbi.HOOK_TERRAIN_DRAW | HostAbi.HOOK_ENTITY_CULL | HostAbi.HOOK_CHUNK_LOAD;
     private static final MethodType MT_O_ = MethodType.methodType(Object.class);
     private static final MethodType MT_O_O = MethodType.methodType(Object.class, Object.class);
     private static final MethodType MT_O_OO = MethodType.methodType(Object.class, Object.class, Object.class);
@@ -4843,8 +4843,8 @@ public final class MinecraftAdapter21
         if (!clientSide && hnd != null && level != null && hnd.clsClientLevel != null && hnd.clsClientLevel.isInstance(level)) {
             clientSide = true;
         }
-        boolean terrainDrawActive = runtime.isVesselTerrainDrawActive();
-        if (clientSide && !terrainDrawActive && !VesselPatchHooks.ENABLED) {
+        boolean mirrorChunks = runtime.isChunkMirrorActive();
+        if (clientSide && !mirrorChunks && !VesselPatchHooks.ENABLED) {
             return;
         }
         if (hnd != null) {
@@ -4866,7 +4866,7 @@ public final class MinecraftAdapter21
                     handleInvokeError("ChunkPos.x/z", t);
                 }
             }
-            boolean allowIngest = terrainDrawActive && !runtime.isDedicatedServer() && clientSide;
+            boolean allowIngest = mirrorChunks && !runtime.isDedicatedServer() && clientSide;
             if (kind == HostAbi.EV_CHUNK_LOAD) {
                 if (allowIngest) {
                     if (level != null && level != this.vesselMmdl2BiomeLevel && runtime.isVesselTerrainDrawActive()
@@ -4898,7 +4898,7 @@ public final class MinecraftAdapter21
                     }
                 }
             } else if (kind == HostAbi.EV_CHUNK_UNLOAD) {
-                if (terrainDrawActive || VesselPatchHooks.ENABLED) {
+                if (mirrorChunks || VesselPatchHooks.ENABLED) {
                     runtime.onChunkUnload(dim, cx, cz);
                 }
                 if (allowIngest) {

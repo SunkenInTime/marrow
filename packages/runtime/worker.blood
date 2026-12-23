@@ -207,6 +207,7 @@ pub fn worker_pool_init(thread_count: u32) -> bool needs { sys.SysC, RtC } {
         return false
     }
     RtC.mrt_slot_set(SLOT_WORKER_POOL, pool.handle)
+    sys.SysC.msys_dyn_set_job_pool(pool.handle)
     true
 }
 
@@ -255,6 +256,7 @@ pub fn worker_pool_shutdown() needs { sys.SysC, RtC } {
         return
     }
     RtC.mrt_slot_set(SLOT_WORKER_POOL, 0u64)
+    sys.SysC.msys_dyn_set_job_pool(0u64)
     // msys_wp_destroy sets stopping = 1 under lock before draining already-queued tasks and joining.
     sys.SysC.msys_wp_destroy(h, 1i32)
 }

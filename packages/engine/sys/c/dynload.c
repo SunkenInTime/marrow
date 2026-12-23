@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "worker_pool.h"
+
 #ifdef _WIN32
 #include <wchar.h>
 #include <windows.h>
@@ -55,6 +57,7 @@ typedef int msys_lock_t;
 #define BMOD_OP_ABI_VER 0ULL
 #define BMOD_OP_INIT 1ULL
 #define BMOD_OP_SHUTDOWN 2ULL
+#define BMOD_OP_JOB 8ULL
 #define BMOD_OP_DESERIALIZE 5ULL
 
 _Static_assert(MSYS_DYN_MAX_SLOTS > 0u, "MSYS_DYN_MAX_SLOTS must be non-zero");
@@ -1196,6 +1199,69 @@ int64_t msys_dyn_call(
         msys_dyn_finalize_module(mod);
     }
     return res;
+}
+
+typedef struct MsysDynJob {
+    MsysDynModule *mod;
+    uint64_t arg;
+    uint64_t mod_slot;
+} MsysDynJob;
+
+static MsysWpHandle g_job_pool = NULL;
+
+void msys_dyn_set_job_pool(uint64_t pool) {
+    msys_dyn_lock();
+    g_job_pool = (MsysWpHandle)(uintptr_t)pool;
+    msys_dyn_unlock();
+}
+
+static void msys_dyn_release_ref(MsysDynModule *mod) {
+    msys_dyn_lock();
+    mod->refcount--;
+    uint32_t rem = mod->refcount;
+    if (rem > 0u && mod->retired) {
+        msys_dyn_cv_wake_all();
+    }
+    msys_dyn_unlock();
+    if (rem == 0u) {
+        msys_dyn_finalize_module(mod);
+    }
+}
+
+static void msys_dyn_run_job(void *p) {
+    MsysDynJob job = *(MsysDynJob *)p;
+    free(p);
+    (void)msys_dyn_invoke_entry(job.mod, BMOD_OP_JOB, job.arg, job.mod_slot, NULL, 0u, NULL);
+    msys_dyn_release_ref(job.mod);
+}
+
+/* Queues BMOD_OP_JOB(arg, mod_slot) on the job pool for the module calling in
+ * on this thread. The job holds a reference, so retiring the module waits for
+ * it. Returns 0 when queued, or -1 outside a module call, without a pool, or
+ * when the queue is full (the job then never runs and arg stays the caller's). */
+int32_t msys_dyn_submit_job(uint32_t mod_slot, uint64_t arg) {
+    if (!g_tls_frames || !g_tls_frames->mod) return -1;
+    MsysDynJob *job = (MsysDynJob *)malloc(sizeof(MsysDynJob));
+    if (!job) return -1;
+    MsysDynModule *mod = (MsysDynModule *)g_tls_frames->mod;
+    msys_dyn_lock();
+    MsysWpHandle pool = g_job_pool;
+    if (!pool || mod->retired || mod->refcount == UINT32_MAX) {
+        msys_dyn_unlock();
+        free(job);
+        return -1;
+    }
+    mod->refcount++;
+    msys_dyn_unlock();
+    job->mod = mod;
+    job->arg = arg;
+    job->mod_slot = mod_slot;
+    if (msys_wp_submit(pool, msys_dyn_run_job, job) != MSYS_WP_OK) {
+        free(job);
+        msys_dyn_release_ref(mod);
+        return -1;
+    }
+    return 0;
 }
 
 int32_t msys_dyn_is_loaded(uint32_t slot) {
