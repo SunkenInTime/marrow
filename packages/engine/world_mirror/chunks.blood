@@ -111,6 +111,9 @@ pub struct SectionKey {
 pub struct SectionMeta {
     /// Monotonic non-zero revision counter updated on load and block edits.
     pub generation: u32
+    /// Revision of the blocks and biomes alone: unlike `generation`, unmoved by light or by loading
+    /// the same section again.
+    pub contents: u32
     /// Count of voxels with block-state ID `!= 0` (`0..=4,096`).
     pub non_air_count: u16
 }
@@ -195,6 +198,8 @@ pub struct ChunkMirror {
     priv opaque: Vec<u64>
     /// Per-slot monotonic revision counter (`len == slot_cap`).
     priv generation: Vec<u32>
+    /// Per-slot revision of the blocks and biomes alone, `0` when the slot is free (`len == slot_cap`).
+    priv contents: Vec<u32>
     /// Per-slot non-air voxel count (`len == slot_cap`).
     priv non_air_count: Vec<u16>
     /// Free-list stack of recycled `pool_slot` indices (`len == slot_cap`).
@@ -226,6 +231,7 @@ priv fn chunk_mirror_alloc(initial_cap: u64, max_cap: u64) -> ChunkMirror {
         biomes: Vec.filled<u32>(initial_cap * SECTION_BIOME_COUNT, 0u32),
         opaque: Vec.filled<u64>(initial_cap * SECTION_OPAQUE_WORDS, 0u64),
         generation: Vec.filled<u32>(initial_cap, 0u32),
+        contents: Vec.filled<u32>(initial_cap, 0u32),
         non_air_count: Vec.filled<u16>(initial_cap, 0u16),
         free_slots: Vec.filled<u32>(initial_cap, 0u32),
         free_len: 0u64,
@@ -352,6 +358,7 @@ priv fn chunk_grow(mut cm: ChunkMirror) -> bool {
     extend_u32(mut cm.biomes, add * SECTION_BIOME_COUNT, 0u32)
     extend_u64(mut cm.opaque, add * SECTION_OPAQUE_WORDS, 0u64)
     extend_u32(mut cm.generation, add, 0u32)
+    extend_u32(mut cm.contents, add, 0u32)
     extend_u16(mut cm.non_air_count, add, 0u16)
     extend_u32(mut cm.free_slots, add, 0u32)
     cm.slot_cap = new_cap
@@ -451,6 +458,7 @@ priv fn chunk_remove_table_at(mut cm: ChunkMirror, hole: u64) {
     cm.free_slots[cm.free_len] = freed
     cm.free_len += 1u64
     cm.generation[freed.to_u64()] = 0u32
+    cm.contents[freed.to_u64()] = 0u32
     cm.non_air_count[freed.to_u64()] = 0u16
 
     let cap: u64 = cm.table.len()
@@ -532,11 +540,13 @@ pub fn load_section(
     let s_base: u64 = slot_u * SECTION_VOL
     let o_base: u64 = slot_u * SECTION_OPAQUE_WORDS
     let non_air: u16 = 0u16
+    let diff: u32 = 0u32
     let derive_opaque: bool = opaque.len() == 0u64
 
     if states.len() == 0u64 {
         let i: u64 = 0u64
         while i < SECTION_VOL {
+            diff = diff | cm.states[s_base + i]
             cm.states[s_base + i] = 0u32
             i += 1u64
         }
@@ -555,6 +565,7 @@ pub fn load_section(
             let b: u64 = 0u64
             while b < 64u64 {
                 let st: u32 = states[row + b]
+                diff = diff | (cm.states[s_base + row + b] ^ st)
                 cm.states[s_base + row + b] = st
                 if st != 0u32 {
                     word = word | (1u64 << b)
@@ -569,6 +580,7 @@ pub fn load_section(
         let i: u64 = 0u64
         while i < SECTION_VOL {
             let st: u32 = states[i]
+            diff = diff | (cm.states[s_base + i] ^ st)
             cm.states[s_base + i] = st
             if st != 0u32 {
                 non_air += 1u16
@@ -618,12 +630,14 @@ pub fn load_section(
     if biomes.len() == 0u64 {
         let i: u64 = 0u64
         while i < SECTION_BIOME_COUNT {
+            diff = diff | cm.biomes[b_base + i]
             cm.biomes[b_base + i] = 0u32
             i += 1u64
         }
     } else {
         let i: u64 = 0u64
         while i < SECTION_BIOME_COUNT {
+            diff = diff | (cm.biomes[b_base + i] ^ biomes[i])
             cm.biomes[b_base + i] = biomes[i]
             i += 1u64
         }
@@ -631,6 +645,9 @@ pub fn load_section(
 
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    if diff != 0u32 || cm.contents[slot_u] == 0u32 {
+        cm.contents[slot_u] = cm.next_gen
+    }
     cm.non_air_count[slot_u] = non_air
     true
 }
@@ -680,9 +697,11 @@ pub fn load_section_u16(
     let slot_u: u64 = slot.to_u64()
     let s_base: u64 = slot_u * SECTION_VOL
     let non_air: u16 = 0u16
+    let diff: u32 = 0u32
     let i: u64 = 0u64
     while i < SECTION_VOL {
         let st: u32 = states_u16[i].to_u32()
+        diff = diff | (cm.states[s_base + i] ^ st)
         cm.states[s_base + i] = st
         if st != 0u32 {
             non_air += 1u16
@@ -710,12 +729,17 @@ pub fn load_section_u16(
     let b_base: u64 = slot_u * SECTION_BIOME_COUNT
     let bi: u64 = 0u64
     while bi < SECTION_BIOME_COUNT {
-        cm.biomes[b_base + bi] = if biomes.len() == 0u64 { 0u32 } else { biomes[bi] }
+        let biome: u32 = if biomes.len() == 0u64 { 0u32 } else { biomes[bi] }
+        diff = diff | (cm.biomes[b_base + bi] ^ biome)
+        cm.biomes[b_base + bi] = biome
         bi += 1u64
     }
 
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    if diff != 0u32 || cm.contents[slot_u] == 0u32 {
+        cm.contents[slot_u] = cm.next_gen
+    }
     cm.non_air_count[slot_u] = non_air
     true
 }
@@ -728,8 +752,10 @@ pub fn load_section_empty(mut cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i
     }
     let slot_u: u64 = slot.to_u64()
     let s_base: u64 = slot_u * SECTION_VOL
+    let diff: u32 = 0u32
     let i: u64 = 0u64
     while i < SECTION_VOL {
+        diff = diff | cm.states[s_base + i]
         cm.states[s_base + i] = 0u32
         i += 1u64
     }
@@ -746,12 +772,16 @@ pub fn load_section_empty(mut cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i
     let o_base: u64 = slot_u * SECTION_OPAQUE_WORDS
     let wi: u64 = 0u64
     while wi < SECTION_OPAQUE_WORDS {
+        diff = diff | cm.biomes[b_base + wi]
         cm.biomes[b_base + wi] = 0u32
         cm.opaque[o_base + wi] = 0u64
         wi += 1u64
     }
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    if diff != 0u32 || cm.contents[slot_u] == 0u32 {
+        cm.contents[slot_u] = cm.next_gen
+    }
     cm.non_air_count[slot_u] = 0u16
     true
 }
@@ -796,6 +826,7 @@ pub fn clear_all_chunks(mut cm: ChunkMirror) {
     let s: u64 = 0u64
     while s < cm.allocated {
         cm.generation[s] = 0u32
+        cm.contents[s] = 0u32
         cm.non_air_count[s] = 0u16
         s += 1u64
     }
@@ -826,6 +857,7 @@ pub fn get_section_meta(cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i32) ->
     let u: u64 = slot.to_u64()
     .Some(SectionMeta {
         generation: cm.generation[u],
+        contents: cm.contents[u],
         non_air_count: cm.non_air_count[u],
     })
 }
@@ -884,6 +916,9 @@ pub fn set_block_with_opacity(
     }
     cm.next_gen = wm_next_gen(cm.next_gen)
     cm.generation[slot_u] = cm.next_gen
+    if prev != state_id {
+        cm.contents[slot_u] = cm.next_gen
+    }
     true
 }
 
@@ -1041,7 +1076,7 @@ pub fn section_bytes(cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i32) -> Ve
     let u: u64 = slot.to_u64()
     let blocks: u16 = cm.non_air_count[u]
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8u64 + 256u64 + 2048u64 + (if blocks == 0u16 { 0u64 } else { 16384u64 }))
-    out.push_u32_le(cm.generation[u])
+    out.push_u32_le(cm.contents[u])
     out.push_u32_le(blocks.to_u32())
     for i in 0u64..SECTION_BIOME_COUNT {
         out.push_u32_le(cm.biomes[u * SECTION_BIOME_COUNT + i])

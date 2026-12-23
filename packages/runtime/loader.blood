@@ -4213,7 +4213,7 @@ priv fn svc_dispatch_world_read(
         let sy: i32 = first_sy
         for i in 0u64..count {
             if world_mirror.get_section_meta(b.world_mirror.chunks, dim, cx, sy, cz) is .Some(m) {
-                wire.put_u32_le(mut buf, i * 4u64, m.generation)
+                wire.put_u32_le(mut buf, i * 4u64, m.contents)
             }
             sy = sy.wrapping_add(1i32)
         }

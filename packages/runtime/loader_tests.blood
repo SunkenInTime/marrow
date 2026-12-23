@@ -750,12 +750,12 @@ test "vtable_dispatch_all_97_ops_and_capability_matrix" {
             assert mrt_svc_dispatch(svc, 0u64, slot, cross_op, 0u64, 0u32, 0u64, 0u32) == abi_vtable.SVC_ERR_UNKNOWN_OP
             svc += 1u32
         }
-        assert total_ops == 136u32
+        assert total_ops == 141u32
 
-        // Contiguous OP_WR_PLAYER_SELECTED_SLOT (0x070F) and bounds check at 0x0710.
+        // Contiguous OP_WR_PLAYER_SELECTED_SLOT (0x070F) and bounds check past OP_WR_READ_SECTION (0x0711).
         let wr_bit: u64 = abi_vtable.svc_cap_bit(abi_vtable.SVC_WORLD_READ)
         assert required_cap_for_op(abi_vtable.SVC_WORLD_READ, marrow.OP_WR_PLAYER_SELECTED_SLOT) == wr_bit
-        assert required_cap_for_op(abi_vtable.SVC_WORLD_READ, 0x0710u32) == 0u64
+        assert required_cap_for_op(abi_vtable.SVC_WORLD_READ, 0x0712u32) == 0u64
 
         // Contiguous OP_WW_CHUNK_FORCE (0x0814), OP_WW_COMPONENT_INTERN (0x0815), and OP_WW_SET_DAMAGE_OUT (0x0816).
         let ww_bit: u64 = abi_vtable.svc_cap_bit(abi_vtable.SVC_WORLD_WRITE)

@@ -208,8 +208,9 @@ priv fn rt_set_bridge_terrain_host_pass_active(bh: u64, active: bool) needs { Rt
     std.hot.box_put<HostBridge>(bh, move b)
 }
 
-/// Maximum number of `ChunkIngestRecord`s drained from `HF_MAIN_CHUNK_BUF_ADDR` per hook tick.
-pub const CHUNK_INGEST_MAX_BATCH: u32 = 16u32
+/// Maximum number of `ChunkIngestRecord`s drained from `HF_MAIN_CHUNK_BUF_ADDR` per hook tick. More than
+/// the host sends in a frame (32), or sections queue up in the ring while a world loads.
+pub const CHUNK_INGEST_MAX_BATCH: u32 = 64u32
 /// Maximum `ChunkIngestRecord`s drained per hook when the terrain draw hook is active.
 priv const RT_TERRAIN_INGEST_MAX_BATCH: u32 = 256u32
 /// Slots reserved in `pending_terrain_ops` for unload records before pausing ring drains.

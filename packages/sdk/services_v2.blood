@@ -700,7 +700,8 @@ pub shareable service WorldRead {
     }
     /// Writes the revision of each section of chunk `(cx, cz)` in `dim` from section Y `first_sy` up
     /// into `out` (`0` where none is loaded) and returns how many are loaded. A section's revision
-    /// changes whenever its blocks or light do, so a cache can tell what to read again in one call.
+    /// changes whenever its blocks or biomes do, and not for light, so a cache can tell what to read
+    /// again in one call.
     fn column_generations(_dim: i32, _cx: i32, _cz: i32, _first_sy: i32, mut _out: [u32]) -> u32 { 0u32 }
     /// Copies section `(sx, sy, sz)` in `dim` into `out` (at least `SECTION_WIRE_BYTES`): `u32`
     /// revision, `u32` count of blocks that aren't air, `64` `u32` biome IDs, `2048` bytes of packed

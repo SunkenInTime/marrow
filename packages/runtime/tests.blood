@@ -5093,14 +5093,14 @@ test "chunk_ingest_ring_drains_all_modes_wraps_and_bounds_batch" {
             assert drain_chunk_ingest_ring(mut cm, ring_addr, CHUNK_INGEST_MAX_BATCH) == 1u32
             assert world_mirror.get_block(cm, 0i32, 144i32, 16i32, 144i32) == 77u32
 
-            // 7. Bounded batch (20 pushed -> 16 drained, then 4).
+            // 7. Bounded batch (4 more pushed than a batch: a batch drained, then 4).
             let bi2: i32 = 0i32
-            while bi2 < 20i32 {
+            while bi2 < CHUNK_INGEST_MAX_BATCH.to_i32() + 4i32 {
                 let rec: Vec<u8> = test_build_uniform_ingest_rec(0i32, bi2 + 10i32, 0i32, 0i32, (bi2 + 1i32).to_u16(), 0u8, 0u8)
                 assert test_push_ingest_rec(ring_addr, rec.view_of())
                 bi2 += 1i32
             }
-            assert drain_chunk_ingest_ring(mut cm, ring_addr, CHUNK_INGEST_MAX_BATCH) == 16u32
+            assert drain_chunk_ingest_ring(mut cm, ring_addr, CHUNK_INGEST_MAX_BATCH) == CHUNK_INGEST_MAX_BATCH
             assert drain_chunk_ingest_ring(mut cm, ring_addr, CHUNK_INGEST_MAX_BATCH) == 4u32
             assert drain_chunk_ingest_ring(mut cm, ring_addr, CHUNK_INGEST_MAX_BATCH) == 0u32
 
