@@ -179,10 +179,14 @@ typedef struct {
     uint64_t len;
     int used;
     int looks;
+    uint64_t turn;
 } CsRead;
 
 static int g_ready; /* 0 not tried, 1 works, -1 doesn't */
 static CsRead g_reads[CS_MAX_READS];
+/* Reads are numbered as they start, and finish in that order: how many have started, and the last known done. */
+static uint64_t g_read_turn;
+static uint64_t g_read_done;
 
 static GLuint g_spread;
 static int g_spread_tried;
@@ -229,6 +233,8 @@ void msys_cs_reset(void) {
     g_spread_tried = 0;
     g_clock = 0;
     g_clock_mem = NULL;
+    g_read_turn = 0;
+    g_read_done = 0;
     memset(g_ring_fence, 0, sizeof(g_ring_fence));
     memset(g_reads, 0, sizeof(g_reads));
     memset(g_timers, 0, sizeof(g_timers));
@@ -582,6 +588,7 @@ static int64_t cs_reading(int i, uint64_t len) {
     g_reads[i].len = len;
     g_reads[i].used = 1;
     g_reads[i].looks = 0;
+    g_reads[i].turn = ++g_read_turn;
     return i + 1;
 }
 
@@ -610,10 +617,13 @@ static int64_t cs_read_buffer(GLuint buffer, uint64_t off, uint64_t len) {
 static int64_t cs_poll(uint64_t handle, uint8_t *out, uint64_t cap) {
     if (handle == 0 || handle > CS_MAX_READS || !g_reads[handle - 1].used) return CS_ERR;
     CsRead *r = &g_reads[handle - 1];
-    /* Looking is a question too, so only now and then: nothing waits for a read. */
-    if ((++r->looks & 7) != 0) return 0;
-    GLenum s = gl.ClientWaitSync(r->fence, 0, 0);
-    if (s != GL_ALREADY_SIGNALED && s != GL_CONDITION_SATISFIED) return 0;
+    if (r->turn > g_read_done) {
+        /* Looking is a question too, so only now and then: nothing waits for a read. */
+        if ((++r->looks & 7) != 0) return 0;
+        GLenum s = gl.ClientWaitSync(r->fence, 0, 0);
+        if (s != GL_ALREADY_SIGNALED && s != GL_CONDITION_SATISFIED) return 0;
+        g_read_done = r->turn;
+    }
     if (cap < r->len) return CS_ERR;
     memcpy(out, r->mem, (size_t)r->len);
     gl.DeleteSync(r->fence);
