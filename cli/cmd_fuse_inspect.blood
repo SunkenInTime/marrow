@@ -138,6 +138,15 @@ pub fn host_bmod_fourcc() -> u32 {
     }
 }
 
+/// The FourCC tag for compiled mod code: Windows' for a PE file, which a build for another system can
+/// give, else this system's.
+pub fn bmod_fourcc(code: [u8]) -> u32 {
+    if code.len() > 1u64 && code[0u64] == 'M' && code[1u64] == 'Z' {
+        return FOURCC_BWIN
+    }
+    host_bmod_fourcc()
+}
+
 priv fn align_up_16(n: u64) -> u64 {
     let rem: u64 = n & 15u64
     if rem == 0u64 { n } else { n + (16u64 - rem) }
@@ -3941,6 +3950,11 @@ priv fn emit_and_build_fused_bmod(
     }
     bargs.push("-o")
     bargs.push(abs_out.clone())
+    // Builds the mod for another system, such as x86_64-pc-windows-msvc.
+    if std.sys.Env.var("MARROW_FUSE_TARGET") is .Some(target) {
+        bargs.push("--target")
+        bargs.push(target)
+    }
 
     let res: CmdResult = run_cmd_capture(abs_blood, bargs, abs_ws)
     if res.code != 0u8 {
@@ -4264,7 +4278,7 @@ priv fn assemble_compiled_clot_with_outputs(
     // always take precedence over any native payload inside merged .clot files.
     let _mmap_idx: i64 = fuse_stage_add_bin_subtable(mut stage, FOURCC_MMAP, mvmap_bytes.view_of())
     if bmod_bytes.len() > 0u64 {
-        let bmod_idx: i64 = fuse_stage_add_bin_subtable(mut stage, host_bmod_fourcc(), bmod_bytes)
+        let bmod_idx: i64 = fuse_stage_add_bin_subtable(mut stage, bmod_fourcc(bmod_bytes), bmod_bytes)
         stage.bmod_alias_idx = bmod_idx
     }
 
