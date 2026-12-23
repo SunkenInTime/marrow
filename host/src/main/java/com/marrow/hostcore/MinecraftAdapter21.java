@@ -405,6 +405,12 @@ public final class MinecraftAdapter21
     private final long[] dirtyDedupKeys = new long[DIRTY_DEDUP_SIZE];
     private int dirtyDedupCount;
     private final LinkedHashSet<Long> pendingIngestRetry = new LinkedHashSet<Long>();
+    /**
+     * Sections of chunks that just loaded, never sent yet; guarded by {@link #pendingIngestRetry}. They go before
+     * the ones queued there: the game marks sections near the player dirty over and over while chunks load and their
+     * light settles, and by distance alone those keep the rest of the view waiting.
+     */
+    private final java.util.HashSet<Long> pendingIngestFresh = new java.util.HashSet<Long>();
     private volatile boolean pendingIngestRetryNonEmpty;
     private final LinkedHashMap<Long, Long> pendingLightRetry = new LinkedHashMap<Long, Long>();
     private volatile boolean pendingLightRetryNonEmpty;
@@ -4046,8 +4052,23 @@ public final class MinecraftAdapter21
             return;
         }
         synchronized (pendingIngestRetry) {
-            if (pendingIngestRetry.size() < PENDING_INGEST_RETRY_MAX) {
+            // One still waiting to be sent at all will have the change in it when it is.
+            if (pendingIngestRetry.size() < PENDING_INGEST_RETRY_MAX && !pendingIngestFresh.contains(Long.valueOf(key))) {
                 pendingIngestRetry.add(Long.valueOf(key));
+                pendingIngestRetryNonEmpty = true;
+            }
+        }
+    }
+
+    private void enqueueIngestFresh(int sx, int sy, int sz) {
+        long key = packDirtySectionKey(sx, sy, sz);
+        if (key == DIRTY_DEDUP_EMPTY) {
+            return;
+        }
+        synchronized (pendingIngestRetry) {
+            if (pendingIngestFresh.size() < PENDING_INGEST_RETRY_MAX) {
+                pendingIngestFresh.add(Long.valueOf(key));
+                pendingIngestRetry.remove(Long.valueOf(key));
                 pendingIngestRetryNonEmpty = true;
             }
         }
@@ -4056,6 +4077,7 @@ public final class MinecraftAdapter21
     private void clearPendingIngestRetry() {
         synchronized (pendingIngestRetry) {
             pendingIngestRetry.clear();
+            pendingIngestFresh.clear();
             pendingIngestRetryNonEmpty = false;
         }
     }
@@ -4065,14 +4087,16 @@ public final class MinecraftAdapter21
             return;
         }
         synchronized (pendingIngestRetry) {
-            Iterator<Long> it = pendingIngestRetry.iterator();
-            while (it.hasNext()) {
-                long k = it.next().longValue();
-                if (unpackDirtySx(k) == cx && unpackDirtySz(k) == cz) {
-                    it.remove();
+            for (java.util.Collection<Long> queue : Arrays.<java.util.Collection<Long>>asList(pendingIngestRetry, pendingIngestFresh)) {
+                Iterator<Long> it = queue.iterator();
+                while (it.hasNext()) {
+                    long k = it.next().longValue();
+                    if (unpackDirtySx(k) == cx && unpackDirtySz(k) == cz) {
+                        it.remove();
+                    }
                 }
             }
-            pendingIngestRetryNonEmpty = !pendingIngestRetry.isEmpty();
+            pendingIngestRetryNonEmpty = !pendingIngestRetry.isEmpty() || !pendingIngestFresh.isEmpty();
         }
     }
 
@@ -4344,18 +4368,20 @@ public final class MinecraftAdapter21
         }
         final long[] batch;
         final int count;
+        final java.util.Collection<Long> from;
         synchronized (pendingIngestRetry) {
-            if (pendingIngestRetry.isEmpty()) {
+            from = pendingIngestFresh.isEmpty() ? pendingIngestRetry : pendingIngestFresh;
+            if (from.isEmpty()) {
                 pendingIngestRetryNonEmpty = false;
                 return;
             }
-            int take = Math.min(budget, pendingIngestRetry.size());
-            batch = WorldLoadAccel.selectClosestSectionKeys(pendingIngestRetry, camCx, camCy, camCz, take);
+            int take = Math.min(budget, from.size());
+            batch = WorldLoadAccel.selectClosestSectionKeys(from, camCx, camCy, camCz, take);
             count = batch.length;
             for (int k = 0; k < count; k++) {
-                pendingIngestRetry.remove(Long.valueOf(batch[k]));
+                from.remove(Long.valueOf(batch[k]));
             }
-            pendingIngestRetryNonEmpty = !pendingIngestRetry.isEmpty();
+            pendingIngestRetryNonEmpty = !pendingIngestRetry.isEmpty() || !pendingIngestFresh.isEmpty();
         }
         int processed = WorldLoadAccel.drainOrderedBudgeted(
             batch,
@@ -4375,11 +4401,11 @@ public final class MinecraftAdapter21
         if (processed < count) {
             synchronized (pendingIngestRetry) {
                 for (int i = processed; i < count; i++) {
-                    if (pendingIngestRetry.size() < PENDING_INGEST_RETRY_MAX) {
-                        pendingIngestRetry.add(Long.valueOf(batch[i]));
+                    if (from.size() < PENDING_INGEST_RETRY_MAX) {
+                        from.add(Long.valueOf(batch[i]));
                     }
                 }
-                pendingIngestRetryNonEmpty = !pendingIngestRetry.isEmpty();
+                pendingIngestRetryNonEmpty = !pendingIngestRetry.isEmpty() || !pendingIngestFresh.isEmpty();
             }
         }
         } finally {
@@ -13513,7 +13539,7 @@ public final class MinecraftAdapter21
                 if (hnd.mSectionHasOnlyAir != null && (boolean) hnd.mSectionHasOnlyAir.invoke(section)) {
                     continue;
                 }
-                enqueueIngestRetry(cx, minSection + i, cz);
+                enqueueIngestFresh(cx, minSection + i, cz);
             }
         } catch (Throwable t) {
             if (t instanceof VirtualMachineError) {
