@@ -258,6 +258,8 @@ pub const OP_UI_SET_FOCUS: u32 = 0x0521u32
 pub const OP_UI_SPRITE_UPLOAD: u32 = 0x0522u32
 /// `UiV2.pixel_scale` opcode.
 pub const OP_UI_PIXEL_SCALE: u32 = 0x0523u32
+/// `UiV2.sprite_from_image` opcode.
+pub const OP_UI_SPRITE_FROM_IMAGE: u32 = 0x0524u32
 
 // --- Service 6: GpuV2 (abi_vtable.SVC_GPU) ---
 
@@ -293,6 +295,8 @@ pub const OP_GPU_TEX_DELETE: u32 = 0x060Eu32
 pub const OP_GPU_TEX_UPLOAD_RGBA8: u32 = 0x060Fu32
 /// Opcode for `GpuV2.mesh_set_texture` (assigned `0x0610` because `0x060B` is `OP_GPU_MESH_UNREGISTER`).
 pub const OP_GPU_MESH_BIND_TEX: u32 = 0x0610u32
+/// `GpuV2.compute` opcode.
+pub const OP_GPU_COMPUTE: u32 = 0x0611u32
 
 // --- Service 7: WorldRead (abi_vtable.SVC_WORLD_READ) ---
 
@@ -422,8 +426,8 @@ pub fn op_count_for_service(svc_id: u32) -> u32 {
         2u32 => 3u32,
         3u32 => 4u32,
         4u32 => 4u32,
-        5u32 => 35u32,
-        6u32 => 16u32,
+        5u32 => 36u32,
+        6u32 => 17u32,
         7u32 => 17u32,
         8u32 => 22u32,
         9u32 => 5u32,

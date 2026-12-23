@@ -1336,11 +1336,12 @@ pub fn emit_fused_bmod_shim_checked(
             }
             jobs.push_str("            if a1 == base.to_u64() + ")
             push_dec_u64(mut jobs, js)
-            jobs.push_str("u64 {\n                ")
+            // The one place a mod can reach its files: off the main thread.
+            jobs.push_str("u64 {\n                provide { std.sys.SystemFs } { ")
             jobs.push_str(slot_ns[js])
             jobs.push_str(".")
             jobs.push_str(job)
-            jobs.push_str("(a0)\n            }\n")
+            jobs.push_str("(a0) }\n            }\n")
         }
         js += 1u64
     }

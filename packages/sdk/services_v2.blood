@@ -534,6 +534,9 @@ pub shareable service UiV2 {
     /// or replaces its pixels in place when it exists with the same dimensions. For images made at
     /// runtime, such as maps. Returns `false` on invalid input, a full atlas, or denial.
     fn sprite_upload(_sprite_key: u64, _width: u32, _height: u32, _rgba: [u8]) -> bool { false }
+    /// Copies `width x height` texels at `(x, y)` of a `GpuV2.compute` image's layer into sprite
+    /// `sprite_key`, on the card. The sprite must be uploaded first; `false` until it has been drawn once.
+    fn sprite_from_image(_sprite_key: u64, _image: u32, _layer: u32, _x: u32, _y: u32, _width: u32, _height: u32) -> bool { false }
     /// Draws a pixel-snapped 9-slice sprite `sprite_id` into `r` at `scale` with `tint`.
     fn nine_slice(sprite_id: u32, r: Rect, scale: f32, tile_center: bool, tint: u32)
     /// Draws a tiled sprite `sprite_id` inside `r` filled to `fill_px` with optional scrolling.
@@ -653,6 +656,9 @@ pub shareable service GpuV2 {
     /// Deletes a live custom texture created by `texture_upload_rgba8` and detaches any meshes
     /// referencing it; returns `true` if removed.
     fn texture_delete(_tex_id: u32) -> bool { false }
+    /// Compute shaders on the game's GL context. `call` is one of `COMPUTE_*`; `a`, `b`, `data` and `out`
+    /// mean what `packages/engine/sys/c/compute.c` says for it. Negative when it fails or can't be used.
+    fn compute(_call: u32, _a: u64, _b: u64, _data: [u8], mut _out: [u8]) -> i64 { -1i64 }
 }
 
 /// Bytes `WorldRead.read_section` writes for a section with blocks in it (`18696`).
@@ -913,3 +919,29 @@ pub shareable service DataV2 {
     /// reply, or `-2` when a tracked mapped `.clot` slot became stale.
     fn read_clot_section(section_id: u8, mut out: [u8]) -> i64
 }
+
+/// `GpuV2.compute`: the number of storage buffers a shader can use, or negative without compute shaders.
+pub const COMPUTE_CAPS: u32 = 0u32
+/// Compiles `data` as GLSL. The program, or -1 less the length of the compiler's message in `out`.
+pub const COMPUTE_PROGRAM: u32 = 1u32
+/// A storage buffer of `a` bytes, zeroed.
+pub const COMPUTE_BUFFER: u32 = 2u32
+/// Writes into buffer `a`: `data` is any number of `u64` offset, `u64` length and bytes padded to 8.
+pub const COMPUTE_WRITE: u32 = 3u32
+/// An RGBA8 2D array image: `a` is width, height `<< 16`, layers `<< 32`; `b` is mip levels.
+pub const COMPUTE_IMAGE: u32 = 4u32
+/// Runs shader passes: `data` as `cs_dispatch` reads it.
+pub const COMPUTE_DISPATCH: u32 = 5u32
+/// Starts reading image `a` back: `b` is level, layer `<< 8`, width `<< 32`, height `<< 48`. A handle for `COMPUTE_POLL`.
+pub const COMPUTE_READ: u32 = 6u32
+/// Bytes copied to `out` once read `a` is done, `0` while it isn't.
+pub const COMPUTE_POLL: u32 = 7u32
+/// Writes pixels into image `a`: `data` is `u32` level, layer, x, y, width, height, then the pixels.
+pub const COMPUTE_UPLOAD: u32 = 8u32
+pub const COMPUTE_FREE_BUFFER: u32 = 9u32
+pub const COMPUTE_FREE_IMAGE: u32 = 10u32
+/// Card time: `out` gets `u64` last, total and count in ns for tagged dispatches; `a` nonzero starts over.
+pub const COMPUTE_TIME: u32 = 11u32
+pub const COMPUTE_FREE_PROGRAM: u32 = 13u32
+/// Starts reading buffer `a` back: `b` is offset, length `<< 32`. A handle for `COMPUTE_POLL`.
+pub const COMPUTE_READ_BUFFER: u32 = 14u32

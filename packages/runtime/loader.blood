@@ -3247,6 +3247,16 @@ priv fn svc_dispatch_ui_bytes_aux(
             }
         }
         svc_reply_bool(out_ptr, out_cap, ok)
+    } else if op == marrow.OP_UI_SPRITE_FROM_IMAGE {
+        if in_bytes.len() != 32u64 { return abi_vtable.SVC_ERR_BAD_ARG }
+        let copied: bool = if ui.sprite_on_card(ctx, wire.get_u64_le(in_bytes, 0u64)) is .Some((tex, layer, x, y)) {
+            sys.SysC.msys_cs_copy(
+                wire.get_u32_le(in_bytes, 8u64), wire.get_u32_le(in_bytes, 12u64), wire.get_u32_le(in_bytes, 16u64).to_i32(), wire.get_u32_le(in_bytes, 20u64).to_i32(),
+                tex, x, y, layer, wire.get_u32_le(in_bytes, 24u64).to_i32(), wire.get_u32_le(in_bytes, 28u64).to_i32()) != 0i32
+        } else {
+            false
+        }
+        svc_reply_bool(out_ptr, out_cap, copied)
     } else if op == marrow.OP_UI_SPRITE_UPLOAD {
         if in_bytes.len() < 16u64 { return abi_vtable.SVC_ERR_BAD_ARG }
         let key: u64 = wire.get_u64_le(in_bytes, 0u64)
@@ -4952,6 +4962,7 @@ priv fn svc_ui_op_needs_owner_mod(op: u32) -> bool {
         || op == marrow.OP_UI_SURFACE
         || op == marrow.OP_UI_SPRITE
         || op == marrow.OP_UI_SPRITE_UPLOAD
+        || op == marrow.OP_UI_SPRITE_FROM_IMAGE
         || op == marrow.OP_UI_NINE_SLICE
         || op == marrow.OP_UI_TILED_SPRITE
         || op == marrow.OP_UI_PUSH_CLIP
@@ -5295,6 +5306,21 @@ pub fn mrt_svc_dispatch(
     provide { sys.SysC, RtC } {
         let flags: u32 = RtC.mrt_slot_flags_get(mod_slot)
         let granted: u64 = RtC.mrt_slot_caps_get(mod_slot)
+        // Straight to the driver: a chunk's blocks are too much to copy through here on every change.
+        if svc_id == abi_vtable.SVC_GPU && op == marrow.OP_GPU_COMPUTE {
+            if (granted & abi_vtable.SVC_BIT_GPU) == 0u64 || (flags & BMOD_SLOT_FLAG_ACTIVE) == 0u32 || (flags & BMOD_SLOT_FLAG_QUARANTINED) != 0u32 {
+                return abi_vtable.SVC_ERR_DENIED
+            }
+            if in_ptr == 0u64 || in_len < 24u32 || out_ptr == 0u64 || out_cap < 8u32 {
+                return abi_vtable.SVC_ERR_BAD_ARG
+            }
+            let rest: u64 = if out_cap > 8u32 { out_ptr + 8u64 } else { 0u64 }
+            let r: i64 = sys.SysC.msys_cs_call(in_ptr, in_len.to_u64(), rest, out_cap.to_u64() - 8u64)
+            let num: [u8; 8] = [0u8; 8]
+            wire.put_u64_le(mut num, 0u64, r.to_u64())
+            sys.SysC.msys_mem_write(out_ptr, num)
+            return abi_vtable.SVC_ERR_OK
+        }
         let ah: u64 = if svc_id == abi_vtable.SVC_UI && op == marrow.OP_UI_SPRITE {
             rt_gl_aux_ensure_slot()
         } else {

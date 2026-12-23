@@ -924,6 +924,19 @@ pub fn put_sprite_rgba8(mut ctx: UiContext, sprite_key: u64, rgba: [u8], w: u32,
     queue_sprite_rgba8(mut ctx, sprite_key, rgba, w, h)
 }
 
+/// Where sprite `sprite_key` is in the atlas texture on the card, as `(texture, layer, x, y)`, for code
+/// that draws into it there. `.None` until it has been uploaded once.
+pub fn sprite_on_card(ctx: UiContext, sprite_key: u64) -> Option<(u32, i32, i32, i32)> {
+    let .Some(idx) = ctx.sprite_map.lookup(sprite_key) else {
+        return .None
+    }
+    let e: SpriteEntry = ctx.sprite_entries[idx.to_u64()]
+    if ctx.sprite_array_tex == 0u32 || e.layer.to_i32() >= ctx.sprite_array_alloc_layers || ctx.sprite_pending_uploads.len() > 0u64 {
+        return .None
+    }
+    .Some((ctx.sprite_array_tex, e.layer.to_i32(), e.x.to_i32(), e.y.to_i32()))
+}
+
 /// Emits one `FLAG_ITEM_TEX` quad blitting sub-rectangle `(src_x, src_y, src_w, src_h)`
 /// (in texels of the packed sprite identified by `sprite_key`) into pixel-snapped `dst`
 /// tinted by canonical `0xRRGGBBAA` `tint`. Returns `false` when `sprite_key` is not

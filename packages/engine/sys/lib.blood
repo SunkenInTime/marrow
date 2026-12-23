@@ -978,6 +978,12 @@ pub shareable extern service SysC {
     /// this thread. Returns `0` when queued, or `-1`, in which case the job never runs.
     fn msys_dyn_submit_job(mod_slot: u32, arg: u64) -> i32 = "msys_dyn_submit_job"
 
+    /// Compute shaders for mods, on the current GL context: see `c/compute.c`.
+    fn msys_cs_call(in_ptr: u64, in_len: u64, out_ptr: u64, out_cap: u64) -> i64 = "msys_cs_call"
+
+    /// Copies `w x h` texels from `(sx, sy)` of a compute image's layer into a 2D array texture on the card.
+    fn msys_cs_copy(src: u32, src_layer: u32, sx: i32, sy: i32, dst: u32, dx: i32, dy: i32, dst_layer: i32, w: i32, h: i32) -> i32 = "msys_cs_copy"
+
     /// Shuts down (`BMOD_OP_SHUTDOWN`), invokes `bmod_thread_leave`, and parks
     /// the handle for `slot` in the retired ring (never calls `FreeLibrary`).
     fn msys_dyn_retire_slot(slot: u32) = "msys_dyn_retire_slot"

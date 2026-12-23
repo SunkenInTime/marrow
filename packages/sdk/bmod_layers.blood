@@ -1650,6 +1650,20 @@ pub layer BmodUiLayer(ctx: VtableCallCtx): UiV2 needs { VtableInvoker } {
         let req: Vec<u8> = w.into_vec()
         bmod_call_bool(ctx, abi_vtable.SVC_UI, OP_UI_SPRITE_UPLOAD, req.view_of())
     }
+    fn sprite_from_image(sprite_key: u64, image: u32, layer: u32, x: u32, y: u32, width: u32, height: u32) -> bool {
+        if !bmod_can_call(ctx, abi_vtable.SVC_UI) {
+            return false
+        }
+        let req: [u8; 32] = [0u8; 32]
+        wire.put_u64_le(mut req, 0u64, sprite_key)
+        wire.put_u32_le(mut req, 8u64, image)
+        wire.put_u32_le(mut req, 12u64, layer)
+        wire.put_u32_le(mut req, 16u64, x)
+        wire.put_u32_le(mut req, 20u64, y)
+        wire.put_u32_le(mut req, 24u64, width)
+        wire.put_u32_le(mut req, 28u64, height)
+        bmod_call_bool(ctx, abi_vtable.SVC_UI, OP_UI_SPRITE_FROM_IMAGE, req)
+    }
     fn nine_slice(sprite_id: u32, r: Rect, scale: f32, tile_center: bool, tint: u32) {
         if !bmod_can_call(ctx, abi_vtable.SVC_UI) {
             return
@@ -2088,6 +2102,38 @@ pub layer BmodGpuLayer(ctx: VtableCallCtx): GpuV2 needs { VtableInvoker } {
         }
         let req: Vec<u8> = encode_tex_upload_rgba8_req(width, height, rgba, flags)
         bmod_call_u32(ctx, abi_vtable.SVC_GPU, OP_GPU_TEX_UPLOAD_RGBA8, req.view_of())
+    }
+    fn compute(call: u32, a: u64, b: u64, data: [u8], mut out: [u8]) -> i64 {
+        if !bmod_can_call(ctx, abi_vtable.SVC_GPU) {
+            return -1i64
+        }
+        // The answer is a number and then the call's own bytes, so a call with none needs no memory for them.
+        let small: [u8; 72] = [0u8; 72]
+        if data.len() == 0u64 && out.len() == 0u64 {
+            wire.put_u32_le(mut small, 0u64, call)
+            wire.put_u64_le(mut small, 8u64, a)
+            wire.put_u64_le(mut small, 16u64, b)
+            let num: [u8; 8] = [0u8; 8]
+            if bmod_invoke(ctx, abi_vtable.SVC_GPU, OP_GPU_COMPUTE, small[0u64..24u64], mut num) < 0i32 {
+                return -1i64
+            }
+            return wire.get_i64_le(num, 0u64)
+        }
+        let w: prim.ByteWriter = prim.ByteWriter.with_capacity(24u64 + data.len())
+        w.push_u32_le(call)
+        w.push_u32_le(0u32)
+        w.push_u64_le(a)
+        w.push_u64_le(b)
+        w.push_bytes(data)
+        let req: Vec<u8> = w.into_vec()
+        let answer: Vec<u8> = Vec.filled<u8>(8u64 + out.len(), 0u8)
+        if bmod_invoke(ctx, abi_vtable.SVC_GPU, OP_GPU_COMPUTE, req.view_of(), mut answer.view_of_mut()) < 0i32 {
+            return -1i64
+        }
+        if out.len() > 0u64 {
+            let _: u64 = copy_bytes_into(answer[8u64..], mut out)
+        }
+        wire.get_i64_le(answer.view_of(), 0u64)
     }
     fn mesh_set_texture(mesh_id: u32, tex_id: u32) -> bool {
         if !bmod_can_call(ctx, abi_vtable.SVC_GPU) {

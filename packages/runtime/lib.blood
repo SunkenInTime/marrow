@@ -9700,6 +9700,17 @@ pub fn rt_set_config(flags: u64, key_ptr: u64, key_len: u64, val_ptr: u64, val_l
         }
     }
     let key_vec: Vec<u8> = read_abi_bytes(key_ptr, key_len)
+    // What the client sees, sent every tick for mods to read: not a setting, so nothing reloads for it.
+    if key_vec.len() > 7u64 && rt_bytes_starts_with(key_vec, 0u64, "client.") && val_len <= 4194304u64 {
+        let bh_c: u64 = bridge_handle()
+        if bh_c != 0u64 {
+            let val_c: Vec<u8> = read_abi_bytes(val_ptr, val_len)
+            let b_c: HostBridge = std.hot.box_take<HostBridge>(bh_c)
+            b_c.config.insert(bytes_to_str(key_vec), bytes_to_str(val_c))
+            std.hot.box_put<HostBridge>(bh_c, move b_c)
+        }
+        return 0i32
+    }
     if !std.bytes.is_valid_utf8(key_vec.view_of()) {
         return -1i32
     }

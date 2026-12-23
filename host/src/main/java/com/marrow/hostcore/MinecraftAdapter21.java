@@ -405,6 +405,13 @@ public final class MinecraftAdapter21
     private final long[] dirtyDedupKeys = new long[DIRTY_DEDUP_SIZE];
     private int dirtyDedupCount;
     private final LinkedHashSet<Long> pendingIngestRetry = new LinkedHashSet<Long>();
+    /** The world and what's alive in it, for mods that draw maps. */
+    private final ClientScene21 clientScene = new ClientScene21(new ClientScene21.Sink() {
+        @Override
+        public void set(String key, String value) {
+            runtime.backend().setConfig(0L, key, value);
+        }
+    });
     /**
      * Sections of chunks that just loaded, never sent yet; guarded by {@link #pendingIngestRetry}. They go before
      * the ones queued there: the game marks sections near the player dirty over and over while chunks load and their
@@ -1457,6 +1464,9 @@ public final class MinecraftAdapter21
         flushPendingIngestRetry(PENDING_INGEST_MAX_PER_DRAIN);
         flushPendingLightRetry(mc, PENDING_LIGHT_RETRY_BUDGET);
         if (mc != null) {
+            if (runtime.isChunkMirrorActive()) {
+                clientScene.tick(mc);
+            }
             Handles hnd = ensureHandles(mc);
             if (hnd != null) {
                 Object tickScreen = handleWorldLoadScreen(hnd, mc, readScreen(hnd, mc), true);

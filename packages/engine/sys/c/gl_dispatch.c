@@ -3038,6 +3038,33 @@ static int msys_gl_has_extension(const MsysGlProcs *gl, const char *ext_name) {
     return 0;
 }
 
+/* Looks up a GL function by name in the current context, for code with its own function table. */
+void *msys_gl_proc(const char *name) {
+    msys_loader_fn glfw_loader = NULL;
+#ifdef _WIN32
+    HMODULE ogl = GetModuleHandleA("opengl32.dll");
+    HMODULE glfw = GetModuleHandleA("glfw.dll");
+    if (glfw) {
+        void *sym = (void *)GetProcAddress(glfw, "glfwGetProcAddress");
+        if (sym) memcpy(&glfw_loader, &sym, sizeof(glfw_loader));
+    }
+    return msys_resolve_proc(name, NULL, glfw_loader, (void *)ogl);
+#elif defined(__APPLE__)
+    return msys_resolve_proc(name, NULL, NULL, NULL);
+#else
+    MsysLinuxGlLoader ll;
+    memset(&ll, 0, sizeof(ll));
+    void *egl_mod = NULL;
+    void *sym = dlsym(RTLD_DEFAULT, "glXGetProcAddressARB");
+    if (sym) memcpy(&ll.glx_gpa, &sym, sizeof(ll.glx_gpa));
+    if (!sym) {
+        sym = msys_linux_egl_sym("eglGetProcAddress", &egl_mod);
+        if (sym) memcpy(&ll.egl_gpa, &sym, sizeof(ll.egl_gpa));
+    }
+    return msys_resolve_proc(name, NULL, glfw_loader, &ll);
+#endif
+}
+
 #define LOAD_GL(field) do { \
     void *sym_ptr = msys_resolve_proc("gl" #field, user_loader, glfw_loader, gl_mod); \
     memcpy(&next.field, &sym_ptr, sizeof(next.field)); \

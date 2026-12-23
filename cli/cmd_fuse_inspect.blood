@@ -3304,7 +3304,8 @@ priv fn gen_fused_pack_package(mod_pkg_names: Vec<str>) -> str {
     let b: std.bytes.Bytes = std.bytes.Bytes.new()
     b.push_str("Package {\n")
     b.push_str("    name: \"fused_pack\"\n")
-    b.push_str("    caps: []\n")
+    // Mods may keep files of their own, such as a map; each package still has to ask for `.Fs`.
+    b.push_str("    caps: [.Fs]\n")
     b.push_str("    ffi: Ffi {\n")
     b.push_str("        symbols: [\"bmod_entry\", \"mbmod_*\"]\n")
     b.push_str("        common: Link {\n")
@@ -3332,7 +3333,7 @@ priv fn gen_fused_pack_package(mod_pkg_names: Vec<str>) -> str {
             seen.push(nm.clone())
             b.push_str("        Dep { name: ")
             json_push_str(mut b, nm)
-            b.push_str(", caps: [] },\n")
+            b.push_str(", caps: [.Fs] },\n")
         }
         i += 1u64
     }
