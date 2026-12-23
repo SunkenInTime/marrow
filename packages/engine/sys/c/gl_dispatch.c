@@ -3038,6 +3038,15 @@ static int msys_gl_has_extension(const MsysGlProcs *gl, const char *ext_name) {
     return 0;
 }
 
+/* The program in use, from the host's own record of it where there is one, so the driver isn't asked. */
+uint32_t msys_gl_current_program(void) {
+    if (g_host_gl_shadow != NULL && g_host_gl_shadow->magic == MSYS_HOST_GL_SHADOW_MAGIC &&
+        (g_host_gl_shadow->valid_flags & MSYS_HGL_VALID_PROGRAM) != 0u && g_state_depth == 0) {
+        return g_host_gl_shadow->program;
+    }
+    return UINT32_MAX;
+}
+
 /* Looks up a GL function by name in the current context, for code with its own function table. */
 void *msys_gl_proc(const char *name) {
     msys_loader_fn glfw_loader = NULL;

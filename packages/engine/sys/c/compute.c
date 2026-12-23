@@ -18,6 +18,7 @@
 #endif
 
 void *msys_gl_proc(const char *name);
+uint32_t msys_gl_current_program(void);
 
 typedef unsigned int GLenum;
 typedef unsigned int GLuint;
@@ -162,6 +163,10 @@ enum {
     X(void, GetQueryObjectiv, (GLuint, GLenum, GLint *)) \
     X(void, GetQueryObjectui64v, (GLuint, GLenum, uint64_t *)) \
     X(const unsigned char *, GetString, (GLenum)) \
+    X(void, BindTextureUnit, (GLuint, GLuint)) \
+    X(void, NamedBufferData, (GLuint, GLsizeiptr, const void *, GLenum)) \
+    X(void, NamedBufferSubData, (GLuint, GLintptr, GLsizeiptr, const void *)) \
+    X(void, BindBufferRange, (GLenum, GLuint, GLuint, GLintptr, GLsizeiptr)) \
     X(GLenum, GetError, (void))
 
 #define X(ret, name, args) typedef ret (CS_GLAPI *Cs##name) args;
@@ -279,19 +284,15 @@ static int64_t cs_buffer(uint64_t size) {
 
 /* data: any number of (u64 offset, u64 length, bytes padded to 8). */
 static int64_t cs_write(GLuint buffer, const uint8_t *data, uint64_t len) {
-    GLint was = 0;
-    gl.GetIntegerv(GL_COPY_WRITE_BUFFER_BINDING, &was);
-    gl.BindBuffer(GL_COPY_WRITE_BUFFER, buffer);
     uint64_t at = 0;
     while (at + 16 <= len) {
         uint64_t off = rd64(data + at);
         uint64_t n = rd64(data + at + 8);
         at += 16;
         if (n > len - at) break;
-        if (n > 0) gl.BufferSubData(GL_COPY_WRITE_BUFFER, (GLintptr)off, (GLsizeiptr)n, data + at);
+        if (n > 0) gl.NamedBufferSubData(buffer, (GLintptr)off, (GLsizeiptr)n, data + at);
         at += (n + 7) & ~(uint64_t)7;
     }
-    gl.BindBuffer(GL_COPY_WRITE_BUFFER, (GLuint)was);
     return 0;
 }
 
@@ -340,55 +341,72 @@ static void cs_poll_timers(void) {
  * u32 program, groups x, y, z, buffers, images, textures, uniform bytes; buffer ids; images as
  * (texture, level, layer, 0 to read, 1 to write or 2 for both); texture ids; the uniform block, padded to 4. */
 static int64_t cs_dispatch(const uint8_t *data, uint64_t len) {
+    /* Asking GL anything makes a threaded driver stop and catch up, which costs more than the work itself:
+     * the current program is the one thing asked for, and nothing else the game relies on is touched. */
+    enum { ALIGN = 256, MOST = 1024 };
+    static uint8_t *blocks;
+    static size_t room;
     if (len < 8) return CS_ERR;
     uint32_t passes = rd32(data);
     uint32_t tag = rd32(data + 4);
-    uint64_t at = 8;
-    int64_t done = 0;
-    GLint prog = 0, unit = 0, ubo = 0;
-    GLint tex[CS_MAX_TEXTURES];
-    uint32_t used = 0;
-    int timer = -1;
-    gl.GetIntegerv(GL_CURRENT_PROGRAM, &prog);
-    gl.GetIntegerv(GL_ACTIVE_TEXTURE, &unit);
-    gl.GetIntegerv(GL_UNIFORM_BUFFER_BINDING, &ubo);
+    if (passes > MOST) return CS_ERR;
     if (g_ubo == 0) gl.GenBuffers(1, &g_ubo);
+    /* Every pass's uniforms go up together. */
+    size_t need = (size_t)passes * 512u;
+    if (room < need) {
+        uint8_t *more = (uint8_t *)realloc(blocks, need);
+        if (!more) return CS_ERR;
+        blocks = more;
+        room = need;
+    }
+    uint64_t at = 8;
+    size_t used = 0;
+    for (uint32_t p = 0; p < passes && at + 32 <= len; p++) {
+        uint32_t h[8];
+        memcpy(h, data + at, 32);
+        at += 32 + (uint64_t)h[4] * 4 + (uint64_t)h[5] * 16 + (uint64_t)h[6] * 4;
+        if (at + h[7] > len || h[7] > 512) return CS_ERR;
+        memcpy(blocks + used, data + at, h[7]);
+        at += ((uint64_t)h[7] + 3) & ~(uint64_t)3;
+        used += (h[7] + ALIGN - 1u) & ~(size_t)(ALIGN - 1u);
+    }
+    if (used > 0) gl.NamedBufferData(g_ubo, (GLsizeiptr)used, blocks, GL_DYNAMIC_DRAW);
+    GLint prog = 0;
+    uint32_t known = msys_gl_current_program();
+    if (known != UINT32_MAX) prog = (GLint)known;
+    else gl.GetIntegerv(GL_CURRENT_PROGRAM, &prog);
+    int timer = -1;
     cs_poll_timers();
     if (tag != 0) {
         for (int i = 0; i < CS_TIMERS && timer < 0; i++) if (g_timer_state[i] == 0) timer = i;
         if (timer >= 0) {
             if (g_timers[timer] == 0) gl.GenQueries(1, &g_timers[timer]);
-            while (gl.GetError() != 0) {}
             gl.BeginQuery(GL_TIME_ELAPSED, g_timers[timer]);
-            if (gl.GetError() != 0) timer = -1; /* someone else is timing */
         }
     }
+    at = 8;
+    used = 0;
+    GLuint last = 0;
+    int64_t done = 0;
     for (uint32_t p = 0; p < passes && at + 32 <= len; p++) {
         uint32_t h[8];
         memcpy(h, data + at, 32);
         at += 32;
-        uint64_t need = (uint64_t)h[4] * 4 + (uint64_t)h[5] * 16 + (uint64_t)h[6] * 4 + (((uint64_t)h[7] + 3) & ~(uint64_t)3);
-        if (need > len - at || h[6] > CS_MAX_TEXTURES) break;
-        gl.UseProgram(h[0]);
+        if (h[6] > CS_MAX_TEXTURES) break;
+        if (h[0] != last) gl.UseProgram(h[0]);
+        last = h[0];
         for (uint32_t i = 0; i < h[4]; i++, at += 4) gl.BindBufferBase(GL_SHADER_STORAGE_BUFFER, i, rd32(data + at));
         for (uint32_t i = 0; i < h[5]; i++, at += 16) {
             gl.BindImageTexture(i, rd32(data + at), (GLint)rd32(data + at + 4), 1, (GLint)rd32(data + at + 8),
                 rd32(data + at + 12) == 0 ? GL_READ_ONLY : rd32(data + at + 12) == 1 ? GL_WRITE_ONLY : GL_READ_WRITE, GL_RGBA8);
         }
         for (uint32_t i = 0; i < h[6]; i++, at += 4) {
-            gl.ActiveTexture(GL_TEXTURE0 + CS_FIRST_UNIT + i);
-            if (i >= used) {
-                gl.GetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &tex[i]);
-                used = i + 1;
-            }
-            gl.BindTexture(GL_TEXTURE_2D_ARRAY, rd32(data + at));
+            gl.BindTextureUnit(CS_FIRST_UNIT + i, rd32(data + at));
             gl.BindSampler(CS_FIRST_UNIT + i, 0);
         }
         if (h[7] > 0) {
-            gl.BindBuffer(GL_UNIFORM_BUFFER, g_ubo);
-            gl.BufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)((h[7] + 15u) & ~15u), NULL, GL_DYNAMIC_DRAW);
-            gl.BufferSubData(GL_UNIFORM_BUFFER, 0, (GLsizeiptr)h[7], data + at);
-            gl.BindBufferBase(GL_UNIFORM_BUFFER, CS_FIRST_UBO, g_ubo);
+            gl.BindBufferRange(GL_UNIFORM_BUFFER, CS_FIRST_UBO, g_ubo, (GLintptr)used, (GLsizeiptr)((h[7] + 15u) & ~15u));
+            used += (h[7] + ALIGN - 1u) & ~(size_t)(ALIGN - 1u);
             at += ((uint64_t)h[7] + 3) & ~(uint64_t)3;
         }
         gl.DispatchCompute(h[1], h[2], h[3]);
@@ -400,12 +418,6 @@ static int64_t cs_dispatch(const uint8_t *data, uint64_t len) {
         g_timer_state[timer] = 1;
         g_timer_tag[timer] = tag;
     }
-    for (uint32_t i = 0; i < used; i++) {
-        gl.ActiveTexture(GL_TEXTURE0 + CS_FIRST_UNIT + i);
-        gl.BindTexture(GL_TEXTURE_2D_ARRAY, (GLuint)tex[i]);
-    }
-    gl.ActiveTexture((GLenum)unit);
-    gl.BindBuffer(GL_UNIFORM_BUFFER, (GLuint)ubo);
     gl.UseProgram((GLuint)prog);
     return done;
 }

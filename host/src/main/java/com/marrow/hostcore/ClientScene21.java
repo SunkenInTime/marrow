@@ -54,6 +54,8 @@ final class ClientScene21 {
     private final Sink sink;
     private boolean broken;
     private boolean ready;
+    /** Counts what was sent, so a mod can tell there's news without reading it all. */
+    private int ticks;
     private final Set<String> sentFaces = new HashSet<String>();
     private final Map<Object, String> types = new HashMap<Object, String>();
     private Object worldOf;
@@ -124,7 +126,7 @@ final class ClientScene21 {
             if (!ready) bind(mc.getClass().getClassLoader());
             Object level = fLevel.get(mc), self = fPlayer.get(mc);
             if (level == null || self == null) {
-                if (worldOf != null) { worldOf = null; sink.set("client.scene", ""); }
+                if (worldOf != null) { worldOf = null; sink.set("client.scene", ""); sink.set("client.tick", Integer.toString(++ticks)); }
                 return;
             }
             if (worldOf == null) {
@@ -176,6 +178,7 @@ final class ClientScene21 {
                 if (!item && sentFaces.add(id)) face(mc, id);
             }
             sink.set("client.scene", s.toString());
+            sink.set("client.tick", Integer.toString(++ticks));
         } catch (Throwable t) {
             broken = true;
             System.out.println("[Marrow] client.scene stopped: " + t + (t.getCause() != null ? " because " + t.getCause() : ""));
