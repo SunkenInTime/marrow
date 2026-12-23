@@ -721,7 +721,7 @@ pub fn on_tick(mut st: BloodstreamState) needs { marrow.Host } {
     bs_compat_leave(mut st)
 }
 
-/// Like `on_tick`, gating `KEY_B` drawer open and close transitions with `guard`.
+/// Like `on_tick`, gating `KEY_BACKSLASH` drawer open and close transitions with `guard`.
 pub fn on_tick_guarded(mut st: BloodstreamState, guard: DrawerKeyGuard) needs { marrow.Host } {
     bs_compat_enter(mut st)
     sh_on_tick_guarded(mut st.inner, guard)

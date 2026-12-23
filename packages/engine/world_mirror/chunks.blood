@@ -1075,7 +1075,7 @@ pub fn section_bytes(cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i32) -> Ve
     }
     let u: u64 = slot.to_u64()
     let blocks: u16 = cm.non_air_count[u]
-    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8u64 + 256u64 + 2048u64 + (if blocks == 0u16 { 0u64 } else { 16384u64 }))
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8u64 + 256u64 + 4096u64 + (if blocks == 0u16 { 0u64 } else { 16384u64 }))
     out.push_u32_le(cm.contents[u])
     out.push_u32_le(blocks.to_u32())
     for i in 0u64..SECTION_BIOME_COUNT {
@@ -1083,6 +1083,7 @@ pub fn section_bytes(cm: ChunkMirror, dim: i32, sx: i32, sy: i32, sz: i32) -> Ve
     }
     let light: u64 = u * SECTION_LIGHT_BYTES
     out.push_bytes(cm.block_light.view_of()[light..light + SECTION_LIGHT_BYTES])
+    out.push_bytes(cm.sky_light.view_of()[light..light + SECTION_LIGHT_BYTES])
     if blocks != 0u16 {
         let states: u64 = u * SECTION_VOL
         for i in 0u64..SECTION_VOL {

@@ -1316,7 +1316,7 @@ test "bloodstream SDK v2 stateful lifecycle helpers and 0-arg hooks match marrow
         assert !st.bs.drawer_open
 
         // Rising edge on KEY_B opens the drawer; hud_2d_v2 renders when open.
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             s.frame = 6u64
         })
@@ -6251,7 +6251,7 @@ test "client_tick_v2 toggles drawer on short KEY_B and KEY_ESCAPE taps without d
         assert !st.bs.drawer_open
 
         // Short KEY_B tap while key is up opens drawer once.
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open && !st.prev_key_b
 
@@ -6261,13 +6261,13 @@ test "client_tick_v2 toggles drawer on short KEY_B and KEY_ESCAPE taps without d
         assert st.bs.drawer_open
 
         // Short KEY_B tap while open closes drawer once.
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         let _ = pl_budget_client_tick_v2(mut st)
         assert !st.bs.drawer_open && !st.prev_key_b
 
         // Re-open with short KEY_B tap, then dismiss with short KEY_ESCAPE tap while up.
         marrow.sim_advance_frame(sim)
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open
 
@@ -6284,14 +6284,14 @@ test "client_tick_v2 toggles drawer on short KEY_B and KEY_ESCAPE taps without d
 
         // Held KEY_B across consecutive ticks without sim_advance_frame toggles only once.
         marrow.sim_advance_frame(sim)
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open && st.prev_key_b
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open && st.prev_key_b
 
         // Held KEY_ESCAPE dismisses once without double-toggling.
-        marrow.sim_set_key(sim, marrow.KEY_B, false)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, false)
         marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
         let _ = pl_budget_client_tick_v2(mut st)
         assert !st.bs.drawer_open && !st.prev_key_b && st.prev_key_esc
@@ -6721,7 +6721,7 @@ test "client_tick_v2 deduplicates same-frame taps and accepts release-press endi
         assert !st.bs.drawer_open
 
         // 1. One short KEY_B tap followed by two ticks on the same frame opens once.
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open && !st.prev_key_b
         let _ = pl_budget_client_tick_v2(mut st)
@@ -6729,7 +6729,7 @@ test "client_tick_v2 deduplicates same-frame taps and accepts release-press endi
 
         // 2. Back-to-back frame tap closes once and ignores a duplicate tick on that frame.
         marrow.sim_advance_frame(sim)
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         let _ = pl_budget_client_tick_v2(mut st)
         assert !st.bs.drawer_open
         let _ = pl_budget_client_tick_v2(mut st)
@@ -6754,7 +6754,7 @@ test "client_tick_v2 deduplicates same-frame taps and accepts release-press endi
 
         // 5. Hold KEY_B to open, then release and press again ending down before the next tick.
         marrow.sim_advance_frame(sim)
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open && st.prev_key_b
         let _ = pl_budget_client_tick_v2(mut st)
@@ -6767,9 +6767,9 @@ test "client_tick_v2 deduplicates same-frame taps and accepts release-press endi
 
         // Release and press between ticks ending down closes the drawer once.
         marrow.sim_advance_frame(sim)
-        marrow.sim_set_key(sim, marrow.KEY_B, false)
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, false)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         let _ = pl_budget_client_tick_v2(mut st)
         assert !st.bs.drawer_open && st.prev_key_b
         let _ = pl_budget_client_tick_v2(mut st)
@@ -6777,16 +6777,16 @@ test "client_tick_v2 deduplicates same-frame taps and accepts release-press endi
 
         // Immediate next-frame release and press ending down (no idle tick) also toggles.
         marrow.sim_advance_frame(sim)
-        marrow.sim_set_key(sim, marrow.KEY_B, false)
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, false)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open && st.prev_key_b
         let _ = pl_budget_client_tick_v2(mut st)
         assert st.bs.drawer_open && st.prev_key_b
 
         // 6. Release and press KEY_ESCAPE ending down dismisses the drawer.
-        marrow.sim_set_key(sim, marrow.KEY_B, false)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, false)
         marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
         marrow.sim_advance_frame(sim)
         marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
@@ -6809,7 +6809,7 @@ test "client_tick_v2 deduplicates same-frame taps and accepts release-press endi
         provide { PlNoKeyEventInput() } {
             let _ = pl_budget_client_tick_v2(mut st)
             assert !st.bs.drawer_open
-            marrow.sim_set_key(sim, marrow.KEY_B, true)
+            marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
             let _ = pl_budget_client_tick_v2(mut st)
             assert st.bs.drawer_open && st.prev_key_b
             marrow.sim_advance_frame(sim)

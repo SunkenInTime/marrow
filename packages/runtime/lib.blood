@@ -7313,6 +7313,8 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
     let fb_rebuild_ns: u64 = 0u64
     if hook_bit == wire.HOOK_FRAME_BEGIN {
         core.scroll_due_y = core.scroll_y
+        core.typed_due = core.typed_chars.len()
+        core.tapped_due = core.keys_tapped_frame
         rt_slow_frame_on_begin(mut core, t_start, wire.get_u64_le(core.frame.bytes, wire.HF_FRAME_INDEX))
     }
     let terrain_hook_on: bool = (core.active_hooks_mask & wire.HOOK_VESSEL_TERRAIN_DRAW) != 0u64
@@ -8634,9 +8636,17 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
             rt_advance_bridge_key_edges(mut b_k)
             std.hot.box_put<HostBridge>(bh, move b_k)
         }
-        core.keys_tapped_frame = [0u64; 8]
-        core.typed_chars.clear()
-        // The game polls the mouse after the HUD is drawn: what came since the frame began is for the next one.
+        // The game polls its input after the HUD is drawn: what came since the frame began is for the next one.
+        for tk in 0u64..8u64 {
+            core.keys_tapped_frame[tk] = core.keys_tapped_frame[tk] & ~core.tapped_due[tk]
+        }
+        core.tapped_due = [0u64; 8]
+        let kept_chars: Vec<u32> = []
+        for tc in core.typed_due..core.typed_chars.len() {
+            kept_chars.push(core.typed_chars[tc])
+        }
+        core.typed_chars = move kept_chars
+        core.typed_due = 0u64
         core.scroll_y = core.scroll_y - core.scroll_due_y
         core.scroll_due_y = 0.0f32
     }

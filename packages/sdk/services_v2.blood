@@ -662,9 +662,9 @@ pub shareable service GpuV2 {
 }
 
 /// Bytes `WorldRead.read_section` writes for a section with blocks in it (`18696`).
-pub const SECTION_WIRE_BYTES: u64 = 18696u64
+pub const SECTION_WIRE_BYTES: u64 = 20744u64
 /// Bytes `WorldRead.read_section` writes for a section of air (`2312`).
-pub const SECTION_AIR_WIRE_BYTES: u64 = 2312u64
+pub const SECTION_AIR_WIRE_BYTES: u64 = 4360u64
 
 /// Service `7` (`abi_vtable.SVC_WORLD_READ`): read-only dimension-aware world queries,
 /// raycasts, lighting, entity bounds, player lists, and inventory slot reads.
@@ -709,9 +709,11 @@ pub shareable service WorldRead {
     /// changes whenever its blocks or biomes do, and not for light, so a cache can tell what to read
     /// again in one call.
     fn column_generations(_dim: i32, _cx: i32, _cz: i32, _first_sy: i32, mut _out: [u32]) -> u32 { 0u32 }
+    /// The same for revisions that also change with the light.
+    fn column_light_generations(_dim: i32, _cx: i32, _cz: i32, _first_sy: i32, mut _out: [u32]) -> u32 { 0u32 }
     /// Copies section `(sx, sy, sz)` in `dim` into `out` (at least `SECTION_WIRE_BYTES`): `u32`
     /// revision, `u32` count of blocks that aren't air, `64` `u32` biome IDs, `2048` bytes of packed
-    /// block light, then `4096` `u32` block states ordered `(y << 8) | (z << 4) | x`. Returns the
+    /// block light, as many of sky light, then `4096` `u32` block states ordered `(y << 8) | (z << 4) | x`. Returns the
     /// bytes written: `SECTION_AIR_WIRE_BYTES`, without the states, when it's all air, or `0` when
     /// the section isn't loaded, `out` is too small, or the call is denied.
     fn read_section(_dim: i32, _sx: i32, _sy: i32, _sz: i32, mut _out: [u8]) -> u64 { 0u64 }

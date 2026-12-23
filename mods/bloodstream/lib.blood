@@ -288,7 +288,7 @@ priv fn bs_host_tick_inner(
     sh_sync_host_zip_config(mut st)
     if handle_drawer_keys {
         let toggled_b: bool = false
-        if marrow.Host.tapped(marrow.KEY_B) {
+        if marrow.Host.tapped(marrow.KEY_BACKSLASH) {
             let can_toggle: bool = if st.drawer_open { allow_b_close } else { allow_open }
             if can_toggle {
                 st.drawer_open = !st.drawer_open
@@ -337,12 +337,12 @@ priv fn bs_host_tick_inner(
 /// `<gameDir>/shaderpacks/` scans (on boot and when a newly configured `.zip` pack is
 /// unresolved), advances scan throttle timing and active transitions, and flushes pending
 /// host diagnostic logs. Leaves `st.drawer_open` and cursor grab untouched and does not
-/// poll `KEY_B` or `KEY_ESCAPE`.
+/// poll `KEY_BACKSLASH` or `KEY_ESCAPE`.
 pub fn bs_sync_host_shader_tick(mut st: gpu.ShaderHostState) needs { marrow.Host } {
     bs_host_tick_inner(mut st, false, false, false)
 }
 
-/// Handles `KEY_B` drawer toggle, `KEY_ESCAPE` dismissal, uncommitted hover-preview
+/// Handles `KEY_BACKSLASH` drawer toggle, `KEY_ESCAPE` dismissal, uncommitted hover-preview
 /// reversion on close, cursor grab synchronization, `<gameDir>/shaderpacks/` auto-scan
 /// (on boot and throttled to at most once per 2 s on drawer open), host shader
 /// config sync, active transition stepping, and host diagnostic log flushing.
@@ -350,16 +350,16 @@ pub fn sh_on_tick(mut st: gpu.ShaderHostState) needs { marrow.Host } {
     bs_host_tick_inner(mut st, true, true, true)
 }
 
-/// Per-tick policy gating `KEY_B` drawer toggling in `sh_on_tick_guarded` and `on_tick_guarded`.
+/// Per-tick policy gating `KEY_BACKSLASH` drawer toggling in `sh_on_tick_guarded` and `on_tick_guarded`.
 @derive(Copy, Eq)
 pub struct DrawerKeyGuard {
-    /// `true` when pressing `KEY_B` may open a closed drawer (no screen or text input focused).
+    /// `true` when pressing `KEY_BACKSLASH` may open a closed drawer (no screen or text input focused).
     pub allow_open: bool
-    /// `true` when pressing `KEY_B` may close an open drawer (no text input focused).
+    /// `true` when pressing `KEY_BACKSLASH` may close an open drawer (no text input focused).
     pub allow_b_close: bool
 }
 
-/// Like `sh_on_tick`, but gates `KEY_B` open and close transitions using `guard`.
+/// Like `sh_on_tick`, but gates `KEY_BACKSLASH` open and close transitions using `guard`.
 /// `KEY_ESCAPE` still dismisses an open drawer.
 pub fn sh_on_tick_guarded(mut st: gpu.ShaderHostState, guard: DrawerKeyGuard) needs { marrow.Host } {
     bs_host_tick_inner(mut st, true, guard.allow_open, guard.allow_b_close)
@@ -1881,7 +1881,7 @@ priv fn bs_key_tap_latch_empty() -> BsKeyTapLatch {
 pub struct BloodstreamV2State {
     /// Core Bloodstream preset, external `.zip` catalog, and drawer state.
     pub bs: gpu.ShaderHostState
-    /// Whether `KEY_B` was held on the previous SDK v2 client tick.
+    /// Whether `KEY_BACKSLASH` was held on the previous SDK v2 client tick.
     pub prev_key_b: bool
     /// Whether `KEY_ESCAPE` was held on the previous SDK v2 client tick.
     pub prev_key_esc: bool
@@ -1909,7 +1909,7 @@ pub struct BloodstreamV2State {
     pub hud_hidden: bool = false
     /// `true` when the host runtime owns the full interactive drawer (`bloodstream.host_drawer = "1"`).
     pub host_drawer: bool = false
-    /// Deduplication latch tracking the last handled `KEY_B` press frame.
+    /// Deduplication latch tracking the last handled `KEY_BACKSLASH` press frame.
     priv key_b_tap_latch: BsKeyTapLatch = BsKeyTapLatch { active: false, tick: 0u64, time_ns: 0u64, frame_count: 0u64 }
     /// Deduplication latch tracking the last handled `KEY_ESCAPE` press frame.
     priv key_esc_tap_latch: BsKeyTapLatch = BsKeyTapLatch { active: false, tick: 0u64, time_ns: 0u64, frame_count: 0u64 }
@@ -2186,7 +2186,7 @@ priv fn bs_v2_consume_key_press(
 }
 
 /// Stateful SDK v2 `.ClientTick` handler: syncs `bloodstream.gbuffers_enabled` config,
-/// toggles the drawer on `KEY_B` rising edge or deduplicated press event, dismisses on
+/// toggles the drawer on `KEY_BACKSLASH` rising edge or deduplicated press event, dismisses on
 /// `KEY_ESCAPE`, steps transitions, and returns the current tick.
 pub fn client_tick_v2(mut st: BloodstreamV2State) -> u64 needs { marrow.Core, marrow.Input } {
     st.host_drawer = v2_host_drawer_active()
@@ -2203,9 +2203,9 @@ pub fn client_tick_v2(mut st: BloodstreamV2State) -> u64 needs { marrow.Core, ma
         st.prev_key_b = false
         st.prev_key_esc = false
     } else {
-        let b_down: bool = marrow.Input.key_down(marrow.KEY_B)
+        let b_down: bool = marrow.Input.key_down(marrow.KEY_BACKSLASH)
         let esc_down: bool = marrow.Input.key_down(marrow.KEY_ESCAPE)
-        let b_jp: bool = marrow.Input.key_just_pressed(marrow.KEY_B)
+        let b_jp: bool = marrow.Input.key_just_pressed(marrow.KEY_BACKSLASH)
         let esc_jp: bool = marrow.Input.key_just_pressed(marrow.KEY_ESCAPE)
         let b_tapped: bool = bs_v2_consume_key_press(b_down, st.prev_key_b, b_jp, tick, st.frame_count, mut st.key_b_tap_latch)
         let esc_tapped: bool = bs_v2_consume_key_press(esc_down, st.prev_key_esc, esc_jp, tick, st.frame_count, mut st.key_esc_tap_latch)
@@ -2288,7 +2288,7 @@ pub struct BloodstreamLiveSnapshot {
     pub initialized: bool
     /// Whether the Bloodstream `B` drawer is currently open.
     pub drawer_open: bool
-    /// Whether `KEY_B` was held on the previous SDK v2 client tick.
+    /// Whether `KEY_BACKSLASH` was held on the previous SDK v2 client tick.
     pub prev_key_b: bool
     /// Whether `KEY_ESCAPE` was held on the previous SDK v2 client tick.
     pub prev_key_esc: bool

@@ -334,6 +334,8 @@ pub const OP_WR_PLAYER_SELECTED_SLOT: u32 = 0x070Fu32
 pub const OP_WR_COLUMN_GENERATIONS: u32 = 0x0710u32
 /// `WorldRead.read_section` opcode.
 pub const OP_WR_READ_SECTION: u32 = 0x0711u32
+/// `WorldRead.column_light_generations` opcode.
+pub const OP_WR_COLUMN_LIGHT: u32 = 0x0712u32
 
 // --- Service 8: WorldWrite (abi_vtable.SVC_WORLD_WRITE) ---
 
@@ -428,7 +430,7 @@ pub fn op_count_for_service(svc_id: u32) -> u32 {
         4u32 => 4u32,
         5u32 => 36u32,
         6u32 => 17u32,
-        7u32 => 17u32,
+        7u32 => 18u32,
         8u32 => 22u32,
         9u32 => 5u32,
         10u32 => 5u32,

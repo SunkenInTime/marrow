@@ -627,6 +627,9 @@ pub struct RuntimeCore {
     pub scroll_y: f32
     /// How much of `scroll_y` was there when the frame began. The rest came after the HUD was drawn, and is the next frame's.
     pub scroll_due_y: f32
+    /// The same for typed text, how many of `typed_chars`, and for tapped keys.
+    pub typed_due: u64
+    pub tapped_due: [u64; 8]
     /// Pending pack index set via `marrow_set_config("pack", ...)` before init (`-1` none).
     pub init_pack: i32
     /// Pending knobs set via `marrow_set_config("knob.<name>", ...)` before init.
@@ -1433,6 +1436,8 @@ pub fn RuntimeCore.new() -> RuntimeCore {
         typed_chars: Vec.new<u32>(),
         scroll_y: 0.0f32,
         scroll_due_y: 0.0f32,
+        typed_due: 0u64,
+        tapped_due: [0u64; 8],
         init_pack: -1i32,
         init_knobs: Vec.new<(str, f32)>(),
         last_error: "",

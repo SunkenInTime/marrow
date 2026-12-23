@@ -136,7 +136,7 @@ test "SimHost B drawer lifecycle, pack click, 120ms hover-dwell preview, and Esc
 
     // KEY_B opens drawer and ungrabs cursor.
     marrow.sim_advance_frame(sim)
-    marrow.sim_tap_key(sim, marrow.KEY_B)
+    marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
     provide { marrow.SimHost(sim) } {
         sh_on_tick(mut st)
         on_hud(mut st)
@@ -218,7 +218,7 @@ test "SimHost B drawer lifecycle, pack click, 120ms hover-dwell preview, and Esc
 
     // Reopen and click a pack to commit it and mark dirty_config.
     marrow.sim_advance_frame(sim)
-    marrow.sim_tap_key(sim, marrow.KEY_B)
+    marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
     marrow.sim_click(sim, "bloodstream.pack.bsl-shaders")
     provide { marrow.SimHost(sim) } { sh_on_tick(mut st); on_hud(mut st) }
     assert st.drawer_open
@@ -835,7 +835,7 @@ test "v2_box lifecycle, drawer edge toggle, hud surfaces, isolation, and reset" 
         assert !s_t0.drawer_open && !s_t0.prev_key_b && s_t0.last_tick == 43u64
 
         // Rising edge on KEY_B opens the drawer; holding KEY_B does not double-toggle.
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             s.frame = 44u64
         })
@@ -876,7 +876,7 @@ test "v2_box lifecycle, drawer edge toggle, hud surfaces, isolation, and reset" 
         assert open_hud_ok
 
         // KEY_ESCAPE dismisses an open drawer without double-toggling on hold.
-        marrow.sim_set_key(sim, marrow.KEY_B, false)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, false)
         marrow.sim_set_key(sim, marrow.KEY_ESCAPE, true)
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             s.frame = 46u64
@@ -896,7 +896,7 @@ test "v2_box lifecycle, drawer edge toggle, hud surfaces, isolation, and reset" 
 
         // Re-open via KEY_B, then verify shutdown closes drawer and clears initialized.
         marrow.sim_set_key(sim, marrow.KEY_ESCAPE, false)
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| {
             s.frame = 47u64
         })
@@ -1012,7 +1012,7 @@ test "v2 zero-arg entrypoints persist via Core.state_handle, toggle drawer, and 
         assert surf_closed == 0u64
 
         // Rising edge on KEY_B opens the drawer; holding and releasing KEY_B keeps it open.
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| { s.frame = 101u64 })
         assert bs_v2_hook_budget_client_tick() == 101u64
         assert live_state_snapshot().drawer_open && live_state_snapshot().prev_key_b
@@ -1021,7 +1021,7 @@ test "v2 zero-arg entrypoints persist via Core.state_handle, toggle drawer, and 
         assert bs_v2_hook_budget_client_tick() == 102u64
         assert live_state_snapshot().drawer_open
 
-        marrow.sim_set_key(sim, marrow.KEY_B, false)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, false)
         std.sync.Shared.with_mutex<marrow.SimState, ()>(sim, |mut s: marrow.SimState| { s.frame = 103u64 })
         assert bs_v2_hook_budget_client_tick() == 103u64
         assert live_state_snapshot().drawer_open && !live_state_snapshot().prev_key_b
@@ -1095,7 +1095,7 @@ test "v2 zero-arg entrypoints isolate anchored state across distinct SimHostV2 m
         on_frame_begin()
         on_frame_begin()
         assert on_world_post_v2() == 1u64
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         assert on_client_tick() == 10u64
         assert live_state_snapshot().drawer_open
     }
@@ -1103,7 +1103,7 @@ test "v2 zero-arg entrypoints isolate anchored state across distinct SimHostV2 m
     assert h1 != 0u64
 
     // Slot 2 starts empty, gets its own distinct handle, and tracks independent counters.
-    marrow.sim_set_key(sim, marrow.KEY_B, false)
+    marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, false)
     marrow.sim_set_active_mod_slot(sim, 2u16)
     provide { marrow.SimHostV2(sim) } {
         assert marrow.Core.state_handle_get() == 0u64
@@ -1245,7 +1245,7 @@ test "v2 initial pack config via Core.cfg_get_str and autoscan status with activ
         assert !st_pend.shaderpacks_scanned && st_pend.zip_pack_count == 0u32 && st_pend.last_scan_added == 0u32
 
         // Open drawer and confirm HUD surfaces pending pack ID before scan.
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         let _ = on_client_tick()
         on_hud_2d()
         assert sim_v2_glyph_content(sim, "bloodstream.v2.active") == "Pending: AlphaPack.zip"
@@ -2107,7 +2107,7 @@ test "drawer pins ZIP packs right below Off, resets scroll on open/new scan, and
         // Opening the drawer via KEY_B resets scroll_offset to 0.
         st.did_boot_scan = true
         st.scroll_offset = 9i32
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         provide { marrow.SimHost(sim) } {
             sh_on_tick(mut st)
         }
@@ -2604,7 +2604,7 @@ test "idle off tick, on_hud_ui, and on_world_post execute with zero heap allocat
 
         // Pressing KEY_B still opens the drawer and picks up updated game_dir.
         sim_v2_set_cfg(sim, "game_dir", "C:\\updated_game_dir")
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         sh_on_tick(mut st)
         assert st.drawer_open
         assert st.cached_game_dir == "C:\\updated_game_dir"
@@ -2936,7 +2936,7 @@ test "hud.hidden hides legacy and v2 drawer with zero draws and zero heap alloca
 
     provide { marrow.SimHostV2(sim) } {
         on_init()
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         let _ = on_client_tick()
         assert live_state_snapshot().drawer_open
     }
@@ -3988,7 +3988,7 @@ test "on_config_reload updates zip_pack, gbuffers_enabled, pack, and hud.hidden 
         assert str_vec_has_substr(sim_v2_take_log_msgs(sim), "gbuffers_enabled=false")
 
         // 4. hud.hidden updates BloodstreamV2State.hud_hidden (case-insensitive, trimmed) and suppresses on_hud_2d.
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         let _ = on_client_tick()
         assert live_state_snapshot().drawer_open
         let _ = sim_v2_take_log_msgs(sim)
@@ -4108,7 +4108,7 @@ test "bs_sync_host_shader_tick syncs host config and rescans without toggling dr
         std.sys.Fs.make_dir_all("${long_gdir}/shaderpacks")?
 
         // First tick schedules boot scan and ignores KEY_B (drawer stays closed).
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         bs_sync_host_shader_tick(mut st)
         assert !st.drawer_open
         assert gpu.has_pending_shaderpacks_scan(st)
@@ -4121,7 +4121,7 @@ test "bs_sync_host_shader_tick syncs host config and rescans without toggling dr
         // Steady idle ticks perform zero heap allocations even with a long game_dir.
         let idle_i: u32 = 0u32
         while idle_i < 4u32 {
-            marrow.sim_tap_key(sim, marrow.KEY_B)
+            marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
             zero_alloc_sync_host_shader_tick(mut st)
             assert !st.drawer_open
             idle_i += 1u32
@@ -4150,14 +4150,14 @@ test "bs_sync_host_shader_tick syncs host config and rescans without toggling dr
         marrow.sim_tap_key(sim, marrow.KEY_ESCAPE)
         bs_sync_host_shader_tick(mut st)
         assert st.drawer_open
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         bs_sync_host_shader_tick(mut st)
         assert st.drawer_open
         st.drawer_open = false
 
         // bloodstream.pack applies trimmed indices, clamps, ignores non-numeric, and updates source_kind.
         sim_v2_set_cfg(sim, "bloodstream.pack", " 4 ")
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         bs_sync_host_shader_tick(mut st)
         assert !st.drawer_open && st.active_pack == 4u32 && st.committed_pack == 4u32
         assert marrow.Host.cfg("bloodstream.source_kind", "") == "builtin_ldr_preset"
@@ -4177,7 +4177,7 @@ test "bs_sync_host_shader_tick syncs host config and rescans without toggling dr
 
         // bloodstream.gbuffers_enabled toggles cleanly without toggling drawer_open.
         sim_v2_set_cfg(sim, "bloodstream.gbuffers_enabled", "true")
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         bs_sync_host_shader_tick(mut st)
         assert !st.drawer_open && st.pass_rt.gbuffers_enabled
         sim_v2_set_cfg(sim, "bloodstream.gbuffers_enabled", "false")
@@ -4190,7 +4190,7 @@ test "bs_sync_host_shader_tick syncs host config and rescans without toggling dr
         sim_v2_set_cfg(sim, "bloodstream.pack", "3")
         sim_v2_set_cfg(sim, "bloodstream.zip_pack", "Bliss_v2.0.4.zip")
         sim_v2_set_cfg(sim, "bloodstream.zip_profile", "HIGH")
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         bs_sync_host_shader_tick(mut st)
         assert !st.drawer_open
         assert st.active_pack == 0u32
@@ -4255,7 +4255,7 @@ test "on_hud_2d and hud_2d_v2 read cached hud_hidden without polling cfg_get_str
         on_init()
         let h: u64 = marrow.Core.state_handle_get()
         assert h != 0u64 && live_v2_flags(h).1
-        marrow.sim_set_key(sim, marrow.KEY_B, true)
+        marrow.sim_set_key(sim, marrow.KEY_BACKSLASH, true)
         let _ = on_client_tick()
         assert live_state_snapshot().drawer_open
 
@@ -4366,7 +4366,7 @@ test "hover preview over committed zip stays local and Escape keeps later clear 
     assert gpu.register_zip_pack(mut st, "Bliss", "shaderpacks/bliss.zip", raw_zip.view_of(), 0i32, "", no_ov.view_of()) == .Ok(0u32)
 
     // Open drawer and commit the ZIP pack via click.
-    marrow.sim_tap_key(sim, marrow.KEY_B)
+    marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
     provide { marrow.SimHost(sim) } { sh_on_tick(mut st); on_hud(mut st) }
     assert st.drawer_open
     let zrow_id: str = bs_zip_row_node_id(st, 0u32)
@@ -6495,17 +6495,17 @@ test "register_zip_pack_lazy autoscan drawer guard and host_drawer suppression" 
         let st_g: gpu.ShaderHostState = gpu.ShaderHostState.new()
         st_g.did_boot_scan = true
         marrow.sim_advance_frame(sim)
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         sh_on_tick_guarded(mut st_g, DrawerKeyGuard { allow_open: false, allow_b_close: true })
         assert !st_g.drawer_open
 
         marrow.sim_advance_frame(sim)
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         sh_on_tick_guarded(mut st_g, DrawerKeyGuard { allow_open: true, allow_b_close: true })
         assert st_g.drawer_open
 
         marrow.sim_advance_frame(sim)
-        marrow.sim_tap_key(sim, marrow.KEY_B)
+        marrow.sim_tap_key(sim, marrow.KEY_BACKSLASH)
         sh_on_tick_guarded(mut st_g, DrawerKeyGuard { allow_open: true, allow_b_close: false })
         assert st_g.drawer_open
 
@@ -6532,7 +6532,7 @@ test "register_zip_pack_lazy autoscan drawer guard and host_drawer suppression" 
         let v2: BloodstreamV2State = BloodstreamV2State.new()
         init_v2(mut v2)
         assert v2.host_drawer && !v2.bs.drawer_open
-        marrow.sim_set_key(sim_v2, marrow.KEY_B, true)
+        marrow.sim_set_key(sim_v2, marrow.KEY_BACKSLASH, true)
         let _ = client_tick_v2(mut v2)
         assert !v2.bs.drawer_open
         hud_2d_v2(mut v2)

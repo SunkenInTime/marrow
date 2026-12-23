@@ -2414,6 +2414,31 @@ pub layer BmodWorldReadLayer(ctx: VtableCallCtx): WorldRead needs { VtableInvoke
         }
         loaded
     }
+    fn column_light_generations(dim: i32, cx: i32, cz: i32, first_sy: i32, mut out: [u32]) -> u32 {
+        for i in 0u64..out.len() {
+            out[i] = 0u32
+        }
+        if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) || out.len() == 0u64 || out.len() > 128u64 {
+            return 0u32
+        }
+        let req: [u8; 16] = [0u8; 16]
+        if !encode_block_pos_req(mut req, dim, cx, first_sy, cz) {
+            return 0u32
+        }
+        let buf: [u8; 512] = [0u8; 512]
+        let want: u64 = out.len() * 4u64
+        let .Some(n) = bmod_call_fixed(ctx, abi_vtable.SVC_WORLD_READ, OP_WR_COLUMN_LIGHT, req, mut buf[0u64..want]) else {
+            return 0u32
+        }
+        let loaded: u32 = 0u32
+        for i in 0u64..n / 4u64 {
+            out[i] = wire.get_u32_le(buf, i * 4u64)
+            if out[i] != 0u32 {
+                loaded += 1u32
+            }
+        }
+        loaded
+    }
     fn read_section(dim: i32, sx: i32, sy: i32, sz: i32, mut out: [u8]) -> u64 {
         if !bmod_can_call(ctx, abi_vtable.SVC_WORLD_READ) || out.len() < SECTION_WIRE_BYTES {
             return 0u64

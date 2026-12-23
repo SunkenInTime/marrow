@@ -4212,7 +4212,7 @@ priv fn svc_dispatch_world_read(
         let out_buf: [u8; 48] = [0u8; 48]
         let _ok: bool = marrow.encode_port_view(mut out_buf, pv)
         svc_reply_bytes(out_ptr, out_cap, out_buf)
-    } else if op == marrow.OP_WR_COLUMN_GENERATIONS {
+    } else if op == marrow.OP_WR_COLUMN_GENERATIONS || op == marrow.OP_WR_COLUMN_LIGHT {
         let .Some((dim, cx, first_sy, cz)) = marrow.decode_block_pos_req(in_bytes) else {
             return abi_vtable.SVC_ERR_BAD_ARG
         }
@@ -4223,7 +4223,7 @@ priv fn svc_dispatch_world_read(
         let sy: i32 = first_sy
         for i in 0u64..count {
             if world_mirror.get_section_meta(b.world_mirror.chunks, dim, cx, sy, cz) is .Some(m) {
-                wire.put_u32_le(mut buf, i * 4u64, m.contents)
+                wire.put_u32_le(mut buf, i * 4u64, if op == marrow.OP_WR_COLUMN_LIGHT { m.generation } else { m.contents })
             }
             sy = sy.wrapping_add(1i32)
         }
