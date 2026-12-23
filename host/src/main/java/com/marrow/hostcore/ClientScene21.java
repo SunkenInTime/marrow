@@ -62,8 +62,8 @@ final class ClientScene21 {
     private String seed = "";
     private String bed = "";
 
-    private Field fLevel, fPlayer, fGameMode, fIp, fXo, fYo, fZo, fRoot;
-    private Method mServer, mServerData, mEntities, mDimension, mLocation, mDayTime, mBiome, mUnwrap, mDimType, mCeiling, mScale, mType, mId, mX, mY, mZ, mYaw, mHead, mName, mInvisible, mCustom, mBlockPos, mKey, mCategory, mHealth, mSleepPos, mGetString, mPath, mOverworld, mSeed, mMode, mModeName, mPerm, mResources, mOpen, mParse, mPosX, mPosY, mPosZ, mData, mLevelName, mDead;
+    private Field fLevel, fPlayer, fGameMode, fIp, fXo, fYo, fZo, fRoot, fRenderer;
+    private Method mFov, mCamera, mServer, mServerData, mEntities, mDimension, mLocation, mDayTime, mBiome, mUnwrap, mDimType, mCeiling, mScale, mType, mId, mX, mY, mZ, mYaw, mHead, mName, mInvisible, mCustom, mBlockPos, mKey, mCategory, mHealth, mSleepPos, mGetString, mPath, mOverworld, mSeed, mMode, mModeName, mPerm, mResources, mOpen, mParse, mPosX, mPosY, mPosZ, mData, mLevelName, mDead;
     private Class<?> cLiving, cItem, cNeutral, cEnemy, cPlayer;
 
     ClientScene21(Sink sink) { this.sink = sink; }
@@ -107,6 +107,12 @@ final class ClientScene21 {
         fIp = f(cl.loadClass("fzt"), "b");
         mMode = m(cl.loadClass("fzo"), "j"); mModeName = m(cl.loadClass("dct"), "b"); mPerm = m(cl.loadClass("geb"), "G");
         mOpen = m(cl.loadClass("auh"), "open", cl.loadClass("akr")); mParse = m(cl.loadClass("akr"), "a", String.class);
+        fRenderer = f(mc, "j");
+        mCamera = m(cl.loadClass("ges"), "l");
+        for (Method o : cl.loadClass("ges").getDeclaredMethods()) {
+            Class<?>[] a = o.getParameterTypes();
+            if (o.getName().equals("a") && o.getReturnType() == double.class && a.length == 3 && a[1] == float.class && a[2] == boolean.class) { o.setAccessible(true); mFov = o; }
+        }
         Class<?> v = cl.loadClass("kh");
         mPosX = m(v, "u"); mPosY = m(v, "v"); mPosZ = m(v, "w");
         ready = true;
@@ -147,7 +153,7 @@ final class ClientScene21 {
             s.append("w\t").append(worldKey).append('\t').append(dim).append('\t').append(key("dim", dim)).append('\t').append(mDayTime.invoke(level)).append('\t')
                 .append(biome == null ? "" : mLocation.invoke(biome)).append('\t').append(mModeName.invoke(mMode.invoke(fGameMode.get(mc)))).append('\t')
                 .append(mPerm.invoke(self)).append('\t').append(seed).append('\t').append(Boolean.TRUE.equals(mCeiling.invoke(type)) ? 1 : 0).append('\t')
-                .append(mScale.invoke(type)).append('\t').append(clean(worldName)).append('\t').append(bed).append('\t').append(mHealth.invoke(self)).append('\n');
+                .append(mScale.invoke(type)).append('\t').append(clean(worldName)).append('\t').append(bed).append('\t').append(mHealth.invoke(self)).append('\t').append(mFov.invoke(fRenderer.get(mc), mCamera.invoke(fRenderer.get(mc)), 1.0f, true)).append('\n');
             int n = 0;
             for (Object e : (Iterable<?>) mEntities.invoke(level)) {
                 if (n >= 400) break;
