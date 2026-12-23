@@ -625,6 +625,8 @@ pub struct RuntimeCore {
     pub typed_chars: Vec<u32>
     /// Accumulated vertical scroll delta for the current frame.
     pub scroll_y: f32
+    /// How much of `scroll_y` was there when the frame began. The rest came after the HUD was drawn, and is the next frame's.
+    pub scroll_due_y: f32
     /// Pending pack index set via `marrow_set_config("pack", ...)` before init (`-1` none).
     pub init_pack: i32
     /// Pending knobs set via `marrow_set_config("knob.<name>", ...)` before init.
@@ -1430,6 +1432,7 @@ pub fn RuntimeCore.new() -> RuntimeCore {
         key_mods: 0u8,
         typed_chars: Vec.new<u32>(),
         scroll_y: 0.0f32,
+        scroll_due_y: 0.0f32,
         init_pack: -1i32,
         init_knobs: Vec.new<(str, f32)>(),
         last_error: "",

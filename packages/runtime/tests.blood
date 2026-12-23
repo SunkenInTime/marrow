@@ -5264,6 +5264,17 @@ test "w5_rt_glue_dual_rings_live_world_carried_and_save_hooks" {
             assert c0.scroll_y > 1.49f32 && c0.scroll_y < 1.51f32
             assert c0.pending_server_events.len() == 1u64
             assert c0.pending_server_events[0u64].kind == wire.EV_BLOCK_BREAK
+            std.hot.box_put<RuntimeCore>(ch, move c0)
+
+            // The game polls the wheel after the HUD: the end of that frame leaves it for the next, which clears it.
+            for left in [1.5f32, 0.0f32] {
+                let _e: u32 = rt_dispatch(f_addr, wire.HOOK_FRAME_END)
+                let c_s: RuntimeCore = std.hot.box_take<RuntimeCore>(ch)
+                assert c_s.scroll_y == left
+                std.hot.box_put<RuntimeCore>(ch, move c_s)
+                let _b: u32 = rt_dispatch(f_addr, wire.HOOK_FRAME_BEGIN)
+            }
+            c0 = std.hot.box_take<RuntimeCore>(ch)
             // 2. drain_agent_actions routes chat -> client_cmd, exec -> server_cmd, and emits diag on drop.
             c0.agent.pending_cmds.push("hello-client")
             c0.agent.pending_cmds.push("/say hello-server")
@@ -15124,7 +15135,7 @@ test "world_load_discards_chunk_ingest_ring_tail" {
             discard_chunk_ingest_ring(ring_addr)
             assert raw_read_u64(ring_addr + wire.RING_OFF_TAIL) == 36u64
 
-            // 2. Push 17 world-A records in dim 0, drain one 16-record batch, then load world B (same dim 0).
+            // 2. Push one world-A record more than a batch in dim 0, drain the batch, then load world B (same dim 0).
             raw_write_u64(ring_addr + wire.RING_OFF_CAP, cap)
             raw_write_u64(ring_addr + wire.RING_OFF_HEAD, 0u64)
             raw_write_u64(ring_addr + wire.RING_OFF_TAIL, 0u64)
@@ -15140,8 +15151,9 @@ test "world_load_discards_chunk_ingest_ring_tail" {
             defer rt_shutdown()
             let ch: u64 = RtC.mrt_slot_get(SLOT_CORE)
 
+            let batch: i32 = CHUNK_INGEST_MAX_BATCH.to_i32()
             let i: i32 = 0i32
-            while i < 17i32 {
+            while i < batch + 1i32 {
                 let rec: Vec<u8> = test_build_uniform_ingest_rec(0i32, i, 0i32, 0i32, (100i32 + i).to_u16(), 15u8, 0u8)
                 assert test_push_ingest_rec(ring_addr, rec.view_of())
                 i += 1i32
@@ -15150,8 +15162,8 @@ test "world_load_discards_chunk_ingest_ring_tail" {
             assert rt_dispatch(f_addr, wire.HOOK_CLIENT_TICK) == 0u32
             let c0: RuntimeCore = std.hot.box_take<RuntimeCore>(ch)
             assert world_mirror.get_block(c0.world_mirror.chunks, 0i32, 0i32, 0i32, 0i32) == 100u32
-            assert world_mirror.get_block(c0.world_mirror.chunks, 0i32, 15i32 * 16i32, 0i32, 0i32) == 115u32
-            assert !world_mirror.is_section_loaded(c0.world_mirror.chunks, 0i32, 16i32, 0i32, 0i32)
+            assert world_mirror.get_block(c0.world_mirror.chunks, 0i32, (batch - 1i32) * 16i32, 0i32, 0i32) == 99u32 + CHUNK_INGEST_MAX_BATCH
+            assert !world_mirror.is_section_loaded(c0.world_mirror.chunks, 0i32, batch, 0i32, 0i32)
             std.hot.box_put<RuntimeCore>(ch, move c0)
             let head_a: u64 = raw_read_u64(ring_addr + wire.RING_OFF_HEAD)
             assert raw_read_u64(ring_addr + wire.RING_OFF_TAIL) < head_a
@@ -15169,17 +15181,17 @@ test "world_load_discards_chunk_ingest_ring_tail" {
             assert rt_dispatch(f_addr, wire.HOOK_CLIENT_TICK) == 0u32
             let c1: RuntimeCore = std.hot.box_take<RuntimeCore>(ch)
             assert !world_mirror.is_section_loaded(c1.world_mirror.chunks, 0i32, 0i32, 0i32, 0i32)
-            assert !world_mirror.is_section_loaded(c1.world_mirror.chunks, 0i32, 15i32, 0i32, 0i32)
-            assert world_mirror.is_section_loaded(c1.world_mirror.chunks, 0i32, 16i32, 0i32, 0i32)
-            assert world_mirror.get_block(c1.world_mirror.chunks, 0i32, 16i32 * 16i32, 0i32, 0i32) == 116u32
+            assert !world_mirror.is_section_loaded(c1.world_mirror.chunks, 0i32, batch - 1i32, 0i32, 0i32)
+            assert world_mirror.is_section_loaded(c1.world_mirror.chunks, 0i32, batch, 0i32, 0i32)
+            assert world_mirror.get_block(c1.world_mirror.chunks, 0i32, batch * 16i32, 0i32, 0i32) == 100u32 + CHUNK_INGEST_MAX_BATCH
             std.hot.box_put<RuntimeCore>(ch, move c1)
 
-            // Fresh world-B record 18 still ingests cleanly on the next tick.
-            let rec_b: Vec<u8> = test_build_uniform_ingest_rec(0i32, 17i32, 0i32, 0i32, 218u16, 12u8, 3u8)
+            // A fresh world-B record still ingests cleanly on the next tick.
+            let rec_b: Vec<u8> = test_build_uniform_ingest_rec(0i32, batch + 1i32, 0i32, 0i32, 218u16, 12u8, 3u8)
             assert test_push_ingest_rec(ring_addr, rec_b.view_of())
             assert rt_dispatch(f_addr, wire.HOOK_CLIENT_TICK) == 0u32
             let c2: RuntimeCore = std.hot.box_take<RuntimeCore>(ch)
-            assert world_mirror.get_block(c2.world_mirror.chunks, 0i32, 17i32 * 16i32, 0i32, 0i32) == 218u32
+            assert world_mirror.get_block(c2.world_mirror.chunks, 0i32, (batch + 1i32) * 16i32, 0i32, 0i32) == 218u32
             std.hot.box_put<RuntimeCore>(ch, move c2)
             assert raw_read_u64(ring_addr + wire.RING_OFF_TAIL) == raw_read_u64(ring_addr + wire.RING_OFF_HEAD)
 

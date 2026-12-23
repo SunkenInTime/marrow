@@ -6883,6 +6883,7 @@ priv fn rt_init_with_loader_dyn(frame_addr: u64, gl_loader: u64) -> i32 needs {
     core.key_mods = 0u8
     core.typed_chars.clear()
     core.scroll_y = 0.0f32
+    core.scroll_due_y = 0.0f32
     core.client_tick = 0u64
     core.bot_driving = false
     core.bot_hotbar_key = 0u32
@@ -7300,6 +7301,7 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
     let fb_ring_ns: u64 = 0u64
     let fb_rebuild_ns: u64 = 0u64
     if hook_bit == wire.HOOK_FRAME_BEGIN {
+        core.scroll_due_y = core.scroll_y
         rt_slow_frame_on_begin(mut core, t_start, wire.get_u64_le(core.frame.bytes, wire.HF_FRAME_INDEX))
     }
     let terrain_hook_on: bool = (core.active_hooks_mask & wire.HOOK_VESSEL_TERRAIN_DRAW) != 0u64
@@ -8623,7 +8625,9 @@ priv fn rt_dispatch_inner(frame_addr: u64, hook_bit: u64) -> u32 needs {
         }
         core.keys_tapped_frame = [0u64; 8]
         core.typed_chars.clear()
-        core.scroll_y = 0.0f32
+        // The game polls the mouse after the HUD is drawn: what came since the frame began is for the next one.
+        core.scroll_y = core.scroll_y - core.scroll_due_y
+        core.scroll_due_y = 0.0f32
     }
 
     if core.agent.quit_requested {
