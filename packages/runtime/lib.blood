@@ -550,6 +550,15 @@ priv fn ing_ring_read_next_record(
     0u64
 }
 
+/// Whether `rec` is a section of nothing but air that `cm` doesn't hold. `get_block` answers air there
+/// anyway, and storing it would take the slots of sections with blocks in: most of a chunk is sky.
+priv fn ing_is_new_air(cm: world_mirror.ChunkMirror, rec: [u8]) -> bool {
+    rec.len() >= ING_HDR_BYTES + 8u64
+        && rec[4u64] == ING_OP_UNIFORM
+        && wire.get_u16_le(rec, ING_HDR_BYTES) == 0u16
+        && !world_mirror.is_section_loaded(cm, wire.get_i32_le(rec, 8u64), wire.get_i32_le(rec, 12u64), wire.get_i32_le(rec, 16u64), wire.get_i32_le(rec, 20u64))
+}
+
 priv fn drain_chunk_ingest_ring_inner(
     mut cm: world_mirror.ChunkMirror,
     ring_addr: u64,
@@ -575,7 +584,9 @@ priv fn drain_chunk_ingest_ring_inner(
         if rec_len == 0u64 {
             break
         }
-        if !ing_apply_record(
+        // The terrain renderer needs the light in the air.
+        let skip: bool = !forward_terrain && ing_is_new_air(cm, rec_buf[0u64..rec_len])
+        if !skip && !ing_apply_record(
             mut cm,
             rec_buf[0u64..rec_len],
             mut states.view_of_mut(),

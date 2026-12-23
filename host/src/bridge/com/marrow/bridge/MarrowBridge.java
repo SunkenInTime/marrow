@@ -2847,8 +2847,9 @@ public final class MarrowBridge {
     }
 
     public static void onChunkEvent(int kind, Object level, Object chunkOrPos, int tag) {
-        long bit = kind == 9 ? (1L << 23) : (1L << 24);
-        if ((activeHooksMask & bit) == 0L) {
+        // Loads are what fill the chunk mirror, so whoever wants them needs the unloads that empty it.
+        long bits = kind == 9 ? (1L << 23) : (1L << 23) | (1L << 24);
+        if ((activeHooksMask & bits) == 0L) {
             return;
         }
         Dispatcher d = dispatcher;

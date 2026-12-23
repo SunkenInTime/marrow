@@ -4946,10 +4946,13 @@ public final class MinecraftAdapter21
             untrackVanillaContainersInChunk(dim, cx, cz);
         }
         ensureServerRuntimeInit();
+        long bit = kind == HostAbi.EV_CHUNK_LOAD ? HostAbi.HOOK_CHUNK_LOAD : HostAbi.HOOK_CHUNK_UNLOAD;
+        if (kind == HostAbi.EV_CHUNK_UNLOAD && (runtime.activeHooksMask() & bit) == 0L) {
+            return;
+        }
         if (!pushServerEvent(kind, 0, cx, cz, dim)) {
             return;
         }
-        long bit = kind == HostAbi.EV_CHUNK_LOAD ? HostAbi.HOOK_CHUNK_LOAD : HostAbi.HOOK_CHUNK_UNLOAD;
         runtime.dispatchIfActive(bit);
         } finally {
             if (onRender) {
