@@ -4869,6 +4869,8 @@ public final class MinecraftAdapter21
             boolean allowIngest = mirrorChunks && !runtime.isDedicatedServer() && clientSide;
             if (kind == HostAbi.EV_CHUNK_LOAD) {
                 if (allowIngest) {
+                    // Sections are sent with their biomes' ids once this is known.
+                    resolveBiomeRegistry21(hnd, level);
                     if (level != null && level != this.vesselMmdl2BiomeLevel && runtime.isVesselTerrainDrawActive()
                         && resolveBiomeRegistry21(hnd, level) != null) {
                         this.vesselMmdl2BiomeLevel = level;
